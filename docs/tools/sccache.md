@@ -2,11 +2,11 @@
 
 ## Summary
 
-| Field         | Value                                                                                                                                                                         |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Status        | Qualified candidate ([D7](../decisions/README.md)); on RunsOn, prefer `remote_cache: sccache` through the agent (RunsOn v3.6.0+) over direct S3; that path is unmeasured here |
-| Use when      | Jobs start with a clean target, source changes frequently, and eligible compiler outputs are reusable across commits.                                                         |
-| Main tradeoff | Cargo orchestration, per-object remote operations, non-cacheable calls, build scripts, and final linking still run on every job; misses also lose Cargo pipelining.           |
+| Field         | Value                                                                                                                                                               |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Status        | Qualified candidate ([D7](../decisions/README.md)); on RunsOn, prefer `remote_cache: sccache` through the agent (RunsOn v3.6.0+) over direct S3                     |
+| Use when      | Jobs start with a clean target, source changes frequently, and eligible compiler outputs are reusable across commits.                                               |
+| Main tradeoff | Cargo orchestration, per-object remote operations, non-cacheable calls, build scripts, and final linking still run on every job; misses also lose Cargo pipelining. |
 
 ## Related Files
 
@@ -66,7 +66,7 @@ RunsOn has two released sccache integrations in runs-on/action v2.6.0. The canon
 
 | Input                   | Backend                                                                                                     | Isolation                                                         | Status on 2026-11-02                                                                                                      |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `remote_cache: sccache` | sccache's WebDAV storage served by the RunsOn agent (RunsOn v3.6.0+), stored in the stack's S3 cache bucket | GitHub branch scoping and the stack's cache isolation             | Released; needs RunsOn v3.6.0, a release candidate on 2026-11-02; not measured here                                       |
+| `remote_cache: sccache` | sccache's WebDAV storage served by the RunsOn agent (RunsOn v3.6.0+), stored in the stack's S3 cache bucket | GitHub branch scoping and the stack's cache isolation             | Released; needs RunsOn v3.6.0, a release candidate on 2026-11-02; measured on rc.2                                        |
 | `sccache: s3`           | Direct S3 in the stack bucket, with the runner role                                                         | None at the IAM level: every job on the stack can write `cache/*` | Released; basis of the archived S3 benchmarks                                                                             |
 | `sccache: true`         | sccache's GitHub Actions cache backend served by Magic Cache (RunsOn v3.5.0+)                               | GitHub branch scoping and the stack's cache isolation             | Closed unreleased ([runs-on/action#78](https://github.com/runs-on/action/pull/78)); measured in the Magic Cache benchmark |
 
@@ -114,7 +114,8 @@ Even a perfect cacheable hit rate leaves:
 
 ## Evidence
 
-- [Magic Cache benchmark](../evidence/runs-on-magic-cache-sccache-vs-mbx.md) (sccache 0.18.0, `sccache: true`, RunsOn v3.5.0, 32 vCPU): 11.7 s warm against about 32 s for no cache, but 60.0 s cold and 54.5 s on a pull request changing a central crate. Timestamped logs showed the dependents of a missed crate starting 21.5 s after it, against 12 s without a cache. Re-runs of the same pull request wrote their 30 entries under new keys each time and never reused them; the cause was not found.
+- [Agent benchmark](../evidence/runs-on-agent-remote-cache-sccache-vs-mbx.md) (sccache 0.18.0, `remote_cache: sccache`, RunsOn v3.6.0-rc.2, 32 vCPU): 11.4 s warm against about 32 s for no cache, but 60.8 s cold and 55.0 s on a pull request changing a central crate. The dependents of a missed crate again started 21.5 s after it, against 12 s without a cache. One of two pull-request re-runs reused its own entries (11.4 s); the other wrote its 30 entries under new keys.
+- [Magic Cache benchmark](../evidence/runs-on-magic-cache-sccache-vs-mbx.md) (sccache 0.18.0, the unreleased `sccache: true`, RunsOn v3.5.0, 32 vCPU): within about 1 s of the agent results. Re-runs of the same pull request wrote their 30 entries under new keys each time and never reused them; the cause was not found.
 - [Cache-strategy benchmarks](../evidence/cache-strategy-benchmarks.md) (direct S3, sccache 0.17): the strong default-server warm result, cold-population regression, input-archive ablation, slower client-side modes, and incomplete multilevel writes. The read-only control showed that uploads were not the sole cold penalty.
 - [Mr. Boxington comparison](../evidence/mr-boxington-vs-sccache.md): separate local and containerized fresh-runner observations.
 

@@ -4,7 +4,7 @@ Status: Pinned source observations with release refreshes on 2026-09-06, 2026-10
 
 ## Release refresh: 2026-11-02
 
-Source review of [runs-on/action v2.6.0](https://github.com/runs-on/action/releases/tag/v2.6.0) (released 2026-10-27; [README](https://github.com/runs-on/action/blob/v2.6.0/README.md#remote_cache)), its pull requests [#81](https://github.com/runs-on/action/pull/81) and [#85](https://github.com/runs-on/action/pull/85), [RunsOn v3.5.1](https://github.com/runs-on/runs-on/releases/tag/v3.5.1), the public v3.6.0-rc.2 CloudFormation template and control-plane image, and [mbx v1.29.1](https://github.com/jdx/mr-boxington/tree/v1.29.1). A one-run smoke test on a v3.6.0-rc.2 stack is recorded in the [agent remote-cache evidence](../evidence/runs-on-remote-cache-mbx-manifests.md).
+Source review of [runs-on/action v2.6.0](https://github.com/runs-on/action/releases/tag/v2.6.0) (released 2026-10-27; [README](https://github.com/runs-on/action/blob/v2.6.0/README.md#remote_cache)), its pull requests [#81](https://github.com/runs-on/action/pull/81) and [#85](https://github.com/runs-on/action/pull/85), [RunsOn v3.5.1](https://github.com/runs-on/runs-on/releases/tag/v3.5.1), the public v3.6.0-rc.2 CloudFormation template and control-plane image, and [mbx v1.29.1](https://github.com/jdx/mr-boxington/tree/v1.29.1). On a v3.6.0-rc.2 stack, a protocol smoke test is recorded in the [agent remote-cache evidence](../evidence/runs-on-remote-cache-mbx-manifests.md) and the ruff measurements in the [agent benchmark](../evidence/runs-on-agent-remote-cache-sccache-vs-mbx.md).
 
 ### runs-on/action v2.6.0 `remote_cache`
 

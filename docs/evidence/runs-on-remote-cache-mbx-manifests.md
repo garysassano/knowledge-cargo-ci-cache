@@ -58,4 +58,4 @@ Neither build logged a manifest lookup failure or a remote request failure.
 ## Implications
 
 - `remote_cache: mbx` works end to end on v3.6.0-rc.2 for a single publisher.
-- Qualify it with concurrent publishers of one manifest, a pull request reading its base branch, and the target workload and runner size before relying on it. The upstream question is on [runs-on/action#81](https://github.com/runs-on/action/pull/81#issuecomment-6567779634).
+- Qualify it with concurrent publishers of one manifest before relying on it. The upstream question is on [runs-on/action#81](https://github.com/runs-on/action/pull/81#issuecomment-6567779634). Performance and a pull request reading its base branch are covered by the [agent benchmark](runs-on-agent-remote-cache-sccache-vs-mbx.md).

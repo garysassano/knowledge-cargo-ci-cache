@@ -35,7 +35,7 @@ Use this checklist when refreshing the archive or copying its examples into a li
 
 ## Platform Guidance
 
-- Keep RunsOn Magic Cache, direct S3 `sccache`, sticky-disk, support-transition, and current-version checks in [`docs/deployments/runs-on/README.md`](../deployments/runs-on/README.md).
+- Keep RunsOn Magic Cache, the agent's `remote_cache`, direct S3 `sccache`, sticky-disk, support-transition, and current-version checks in [`docs/deployments/runs-on/README.md`](../deployments/runs-on/README.md). Before relying on `remote_cache`, confirm the stack runs a released RunsOn v3.6.0 or newer and recheck whether the agent's key/value cache honours `If-Match` and `If-None-Match`.
 - Verify the RunsOn stack is v3.2.0 or newer before testing sticky disks.
 - Set `sticky_wait_timeout` explicitly while documentation and released action metadata disagree on the default. Recheck the [versioned failure states](../reference/runson-cache-and-disk-details.md#sticky-disk-failure-boundary): explicit unavailability, missing configuration, invalid mounts, and timeout need separate assertions.
 - Check the [RunsOn provider source map](../providers/runs-on.md), including the dedicated sccache README, Rust guide, storage capabilities, provider blog posts, and [website/release differences](../reference/runson-cache-and-disk-details.md#website-and-release-differences). Distinguish default-branch code, open PRs, the released action tag, and the deployed stack; verify release metadata through the live API when search caches lag.

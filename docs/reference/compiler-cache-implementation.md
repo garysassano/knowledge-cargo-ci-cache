@@ -1,6 +1,42 @@
 # Compiler-cache implementation reference
 
-Status: Pinned source observations with release refreshes on 2026-09-06 and 2026-10-15. This page owns versioned sccache, OpenDAL, Mr. Boxington remote-protocol, and RunsOn integration behavior. A refresh does not update the versions or outcomes of archived measurements. Use [the sccache profile](../tools/sccache.md) for selection, [RunsOn deployment](../deployments/runs-on/README.md) for configuration, and [research](../research/README.md) for proposed changes.
+Status: Pinned source observations with release refreshes on 2026-09-06, 2026-10-15 and 2026-11-02. This page owns versioned sccache, OpenDAL, Mr. Boxington remote-protocol, and RunsOn integration behavior. A refresh does not update the versions or outcomes of archived measurements. Use [the sccache profile](../tools/sccache.md) for selection, [RunsOn deployment](../deployments/runs-on/README.md) for configuration, and [research](../research/README.md) for proposed changes.
+
+## Release refresh: 2026-11-02
+
+Source review of [runs-on/action v2.6.0](https://github.com/runs-on/action/releases/tag/v2.6.0) (released 2026-10-27; [README](https://github.com/runs-on/action/blob/v2.6.0/README.md#remote_cache)), its pull requests [#81](https://github.com/runs-on/action/pull/81) and [#85](https://github.com/runs-on/action/pull/85), [RunsOn v3.5.1](https://github.com/runs-on/runs-on/releases/tag/v3.5.1), the public v3.6.0-rc.2 CloudFormation template and control-plane image, and [mbx v1.29.1](https://github.com/jdx/mr-boxington/tree/v1.29.1). A one-run smoke test on a v3.6.0-rc.2 stack is recorded in the [agent remote-cache evidence](../evidence/runs-on-remote-cache-mbx-manifests.md).
+
+### runs-on/action v2.6.0 `remote_cache`
+
+- One input configures per-object caches served by the RunsOn agent, one tool per line: `bazel`, `go`, `gradle`, `mbx` and `sccache` ([#81](https://github.com/runs-on/action/pull/81), merged 2026-10-21). `turbo` was added on `main` after the release ([#85](https://github.com/runs-on/action/pull/85)).
+- It requires Magic Cache (`extras=s3-cache`) and RunsOn v3.6.0; otherwise the action warns and each tool builds without a remote cache. On 2026-11-02 the latest RunsOn release was v3.5.1, a security fix. The v3.6.0-rc.1 and rc.2 templates and images were public. The v3.5.0 agent has no `/_runs-on/tools` endpoint; the v3.6.0-rc.2 agent has it.
+- The action sends the job's runtime token to the agent once (`POST /_runs-on/tools`). The agent answers with an ID standing for the token and a path per protocol: `bazel` (Bazel's HTTP cache), `sccache` (WebDAV) and `kv`, a plain key/value cache that `go`, `gradle`, `mbx` and other clients use under namespaces of their own. Entries go to the stack's S3 cache bucket with GitHub's branch scoping, and the stack's cache isolation covers them when enabled. The URLs are plain HTTP on the runner and stand for the token: anything that reads them can use the job's cache scopes on that runner until the token expires.
+- The `kv` contract is `GET` and `HEAD` answering the entry or 404, and `PUT` replacing it ([README](https://github.com/runs-on/action/blob/v2.6.0/README.md#other-clients)). On v3.6.0-rc.2, `GET` returned a strong `ETag`, and `PUT` ignored `If-None-Match: *` and `If-Match`: both conditional writes on an existing key returned 204 and replaced it.
+- Not assessed: whether Magic Cache's 50,000-entry lookup index and fixed retention apply to agent-stored entries.
+
+| Inputs replaced before release                                                | Fate                                                                                                                                       |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `gocacheprog: true` ([#75](https://github.com/runs-on/action/pull/75))        | Merged, then replaced by `remote_cache: go` before any release.                                                                            |
+| `bazel_remote_cache: true` ([#79](https://github.com/runs-on/action/pull/79)) | Merged, then replaced by `remote_cache: bazel` before any release.                                                                         |
+| `sccache: true` ([#78](https://github.com/runs-on/action/pull/78))            | Closed 2026-10-19 in favour of the agent's WebDAV endpoint ([#80](https://github.com/runs-on/action/pull/80), folded into #81).            |
+| `mbx: true` ([#65](https://github.com/runs-on/action/pull/65))                | Closed 2026-11-02; #81's mbx support builds on it. The helper's GitHub Actions cache transport and conditional manifests were not adopted. |
+
+`sccache: s3` is unchanged. When `remote_cache` also lists `sccache`, it wins and the action ignores `sccache: s3` with a warning.
+
+### `remote_cache: sccache`
+
+- Exports `SCCACHE_WEBDAV_ENDPOINT` (the agent's `sccache` path), `RUSTC_WRAPPER=sccache` and `SCCACHE_GHA_ENABLED=false`. Tested upstream with sccache 0.18.0; sccache has had WebDAV storage since 0.4.0.
+- Install sccache after the action and before compiling. The action never starts or stops the daemon; its first client starts it with the exported settings.
+- sccache ranks WebDAV below S3, Redis, Memcached, GCS, the GitHub Actions cache and Azure, so a leftover setting for one of them, or a `SCCACHE_MULTILEVEL_CHAIN` without `webdav`, wins. The action warns from the environment only; storages in sccache's config file also win. A job that sets WebDAV credentials keeps its own server, and `SCCACHE_WEBDAV_RW_MODE=READ_ONLY` applies to the agent's cache.
+- The client behavior in the [v0.18.0 table](#sccache-v0180) is independent of the backend: a miss still holds its dependents until the whole compile and upload finish.
+
+### `remote_cache: mbx`
+
+- Exports `MBX_REMOTE_URL`, a path in the `kv` cache's `mbx` namespace, and, unless the job sets it, `MBX_REMOTE_NAMESPACE` (the repository ID). The agent ignores mbx's namespace header, so the URL carries one path per mbx namespace; set `MBX_REMOTE_NAMESPACE` before the action for it to separate entries.
+- Stores a capabilities document claiming no optional features, which `mbx doctor` and `jdx/mr-boxington-action` require. Batches, blob packs, promises and compression are therefore unused.
+- Leaves mbx alone, with a warning, when the job sets `MBX_REMOTE_TOKEN`, `MBX_REMOTE_TOKEN_FILE`, `MBX_REMOTE_OIDC_AUDIENCE` or `MBX_REMOTE_S3_*`.
+- mbx v1.29.1 refuses a manifest response without a strong `ETag` and treats it as a failed lookup ([`lib.rs`](https://github.com/jdx/mr-boxington/blob/v1.29.1/crates/mbx-cache-core/src/lib.rs#L574-L589)); the agent's tag satisfies that. On a 412 it re-reads the manifest, merges and retries ([`agent.rs`](https://github.com/jdx/mr-boxington/blob/v1.29.1/crates/mbx-cache-core/src/agent.rs#L1803-L1812)). Because the agent never answers 412, two jobs publishing the same task manifest at once can drop each other's predictions, and neither client can tell. Reported on [#81](https://github.com/runs-on/action/pull/81#issuecomment-6567779634).
+- Manifests carry the predictions that let a fresh checkout compute rustc action keys before compiling. Without one, mbx reports those compilations as "not looked up" rather than as misses ([how it works](https://github.com/jdx/mr-boxington/blob/v1.29.1/docs/how-it-works.md#prediction-and-dep-info)). A lost prediction therefore costs remote lookups on later fresh runners, not only prefetch, until a later publish restores it.
 
 ## Release refresh: 2026-10-15
 
@@ -27,6 +63,8 @@ Source review of [sccache v0.18.0](https://github.com/mozilla/sccache/tree/v0.18
 - [GitHub's `cache-mode` and low-trust trigger rules](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching) issue read-only cache tokens; with isolation enabled, the broker enforces them.
 
 ### runs-on/action integrations through Magic Cache
+
+Superseded by [`remote_cache`](#runs-onaction-v260-remote_cache) before any of these inputs was released; kept as the state the [Magic Cache benchmark](../evidence/runs-on-magic-cache-sccache-vs-mbx.md) measured.
 
 | Input                      | State on 2026-10-15                                       | Mechanism                                                                                                                                                                                                                                                              |
 | -------------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

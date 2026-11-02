@@ -9,7 +9,7 @@ On RunsOn v3.5.0 with Magic Cache isolation enabled, how do the two compiler cac
 - `sccache: true` stores sccache's entries through its GitHub Actions cache backend.
 - `mbx: true` runs a helper that serves mbx's remote protocol and stores mbx's objects as GitHub Actions cache entries.
 
-Neither integration was released when this was measured. `sccache: true` was [runs-on/action#78](https://github.com/runs-on/action/pull/78) at `b966bcf`. `mbx: true` was [runs-on/action#65](https://github.com/runs-on/action/pull/65) at `69af66d`. Both PRs were open on 2026-10-15.
+Neither integration was released when this was measured. `sccache: true` was [runs-on/action#78](https://github.com/runs-on/action/pull/78) at `b966bcf`. `mbx: true` was [runs-on/action#65](https://github.com/runs-on/action/pull/65) at `69af66d`. Both PRs were open on 2026-10-15 and later closed unreleased: runs-on/action v2.6.0 replaced them with `remote_cache`, which stores entries through the RunsOn agent rather than the GitHub Actions cache protocol. These results describe the measured transports; they do not transfer to `remote_cache` without a new measurement. See the [agent remote-cache smoke test](runs-on-remote-cache-mbx-manifests.md).
 
 ## Test setup
 

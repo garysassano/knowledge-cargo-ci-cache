@@ -46,7 +46,7 @@ flowchart LR
 
 Magic Cache changes the backend for compatible archive actions. It does not change their keys, selected paths, extraction, cleanup, exact-hit behavior, or save rules. Direct `sccache` and sticky disks bypass that archive path and need separate lifecycle and trust controls.
 
-Since v3.5.0, Magic Cache also serves per-object clients through the same GitHub Actions cache protocol: sccache's GHA backend (`sccache: true`), gocacheprog and the proposed mbx helper (`mbx: true`). They store one cache entry per compiler output or object instead of an archive, with the same scoping and retention as archive entries. The [implementation reference](compiler-cache-implementation.md#release-refresh-2026-10-15) owns their versioned behavior.
+Since v3.5.0, Magic Cache also serves per-object clients through the same GitHub Actions cache protocol; the unreleased `sccache: true`, `gocacheprog` and `mbx: true` inputs measured here used it. runs-on/action v2.6.0 instead ships `remote_cache`, which needs RunsOn v3.6.0: the RunsOn agent serves Bazel's HTTP cache, sccache's WebDAV storage and a plain key/value cache, and stores entries in the same S3 cache bucket with GitHub's branch scoping. The [implementation reference](compiler-cache-implementation.md#release-refresh-2026-11-02) owns their versioned behavior.
 
 ## Lifecycle Comparison
 
@@ -178,10 +178,12 @@ When enabled (v3.5.0 template, reviewed 2026-10-15):
 - Only sessions minted by a cache-credential broker can reach `scoped-cache/*`. The broker validates the job's GitHub runtime token and builds the session policy from its `ac` claim: read for scopes with permission bit 1, write for bit 2. A pull request can therefore read its own ref, its base branch and the default branch, and write only its own ref. GitHub's `cache-mode: read` and low-trust triggers produce read-only tokens, which the broker honors.
 - The runner instance role keeps get, put and delete on `cache/*` for every repository on the stack: "Repository prefixes prevent collisions; they are not an IAM isolation boundary." Direct S3 clients such as `sccache: s3` stay in that shared space, and RunsOn's docs say isolation "is not a trust boundary for untrusted job code"; use separate stacks for untrusted repositories.
 
-Two Magic Cache properties matter for per-object clients such as sccache's GHA backend, gocacheprog and the mbx helper:
+Two Magic Cache properties matter for per-object clients that use the GitHub Actions cache protocol, such as sccache's GHA backend:
 
 - The lookup index that serves entries written by other jobs covers a cache-version directory only while it holds fewer than 50,000 entries, and only after 8 lookups asked for it. Behavior beyond that is not public.
 - Retention is fixed from creation: "Cache hits do not extend that window." Entries that a client never rewrites, such as dependency compilations, expire together.
+
+Whether both properties also apply to entries the agent stores for `remote_cache` was not assessed. The agent's isolation is documented: `remote_cache` entries follow GitHub's branch scoping, and the stack's cache isolation covers them when it is enabled ([action README](https://github.com/runs-on/action/blob/v2.6.0/README.md#remote_cache)).
 
 The same [v3.2 upgrade guide](https://runs-on.com/docs/maintenance/v3-2-upgrade/) records a Fleet-specific cold classic-cache transition even when isolation remains disabled: the previous empty repository prefix is corrected to `cache/v1/<owner>/<repo>/...`. Do not attribute every first miss after an upgrade to enabling isolation.
 

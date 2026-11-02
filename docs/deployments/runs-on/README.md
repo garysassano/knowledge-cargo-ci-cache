@@ -1,27 +1,27 @@
 # RunsOn Deployment Map
 
-This page maps the repository's cache approaches onto RunsOn. It owns RunsOn runner prerequisites, Magic Cache and its compiler-cache integrations, direct S3 `sccache`, sticky-disk behavior, and the boundary with the archived EBS snapshot approach. Generic Cargo tradeoffs remain in [Approaches](../../approaches/README.md).
+This page maps the repository's cache approaches onto RunsOn. It owns RunsOn runner prerequisites, Magic Cache and the agent's per-object compiler caches (`remote_cache`), direct S3 `sccache`, sticky-disk behavior, and the boundary with the archived EBS snapshot approach. Generic Cargo tradeoffs remain in [Approaches](../../approaches/README.md).
 
 ## Choose A Platform Shape
 
-| Situation                                                        | RunsOn shape                                                                                                             | Status                                                                              | Example                                                                                                                              |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Establish a safe PR-CI baseline                                  | Mise-managed tools, input-only `Swatinem/rust-cache` through Magic Cache, ephemeral local `target/`, and normal checkout | Recommended practical default; remove the input cache if it does not pay for itself | [`runs-on-mise-rust-cache.yml`](../../../examples/workflows/runs-on-mise-rust-cache.yml)                                             |
-| Reuse compiler outputs across changing commits                   | Ephemeral local `target/` with `sccache: true` or `mbx: true` through Magic Cache, with cache isolation enabled          | Measured; both unreleased on 2026-10-15; size the runner before choosing            | [Compiler caches through Magic Cache](#compiler-caches-through-magic-cache)                                                          |
-| Reuse compiler outputs with released components only             | Ephemeral local `target/` with Mr. Boxington GitHub object mode, or direct S3 `sccache` on a trusted stack               | Qualified canaries; direct S3 is not repository-isolated                            | [Mr. Boxington](../../tools/mr-boxington.md), [`runs-on-sccache-canary.yml`](../../../examples/workflows/runs-on-sccache-canary.yml) |
-| Persist Cargo registry and Git inputs without archives           | RunsOn sticky disk with built-in `rust` mode                                                                             | Test after RunsOn v3.2 upgrade                                                      | [Sticky-Disk Options](#sticky-disk-options)                                                                                          |
-| Preserve a native target filesystem                              | Sticky disk with built-in `rust` mode and a custom target path                                                           | Higher-complexity fallback experiment                                               | [Sticky-Disk Options](#sticky-disk-options)                                                                                          |
-| Speed up repeated checkouts of a large repository                | Sticky disk with `git` mode before `actions/checkout`                                                                    | Untested; checkout transport only                                                   | [Git Checkout Mode](#git-checkout-mode)                                                                                              |
-| Repeat an exact, stable workload with a small target tree        | Whole-target archive through Magic Cache with source/build identity in the restore lineage                               | Conditional narrow option                                                           | [`rust-cache-mtime-checkout.yml`](../../../examples/workflows/rust-cache-mtime-checkout.yml)                                         |
-| Preserve a complete filesystem with explicit lifecycle ownership | Local EBS snapshot action and mounted snapshot root                                                                      | Archived alternative                                                                | [`ebs-snapshot.yml`](../../../examples/workflows/ebs-snapshot.yml)                                                                   |
+| Situation                                                        | RunsOn shape                                                                                                                         | Status                                                                                                 | Example                                                                                                                              |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Establish a safe PR-CI baseline                                  | Mise-managed tools, input-only `Swatinem/rust-cache` through Magic Cache, ephemeral local `target/`, and normal checkout             | Recommended practical default; remove the input cache if it does not pay for itself                    | [`runs-on-mise-rust-cache.yml`](../../../examples/workflows/runs-on-mise-rust-cache.yml)                                             |
+| Reuse compiler outputs across changing commits                   | Ephemeral local `target/` with `remote_cache: sccache` or `remote_cache: mbx` through the RunsOn agent, with cache isolation enabled | Released in action v2.6.0; needs RunsOn v3.6.0 (release candidate on 2026-11-02); not benchmarked here | [Compiler caches through Magic Cache](#compiler-caches-through-magic-cache)                                                          |
+| Reuse compiler outputs with released components only             | Ephemeral local `target/` with Mr. Boxington GitHub object mode, or direct S3 `sccache` on a trusted stack                           | Qualified canaries; direct S3 is not repository-isolated                                               | [Mr. Boxington](../../tools/mr-boxington.md), [`runs-on-sccache-canary.yml`](../../../examples/workflows/runs-on-sccache-canary.yml) |
+| Persist Cargo registry and Git inputs without archives           | RunsOn sticky disk with built-in `rust` mode                                                                                         | Test after RunsOn v3.2 upgrade                                                                         | [Sticky-Disk Options](#sticky-disk-options)                                                                                          |
+| Preserve a native target filesystem                              | Sticky disk with built-in `rust` mode and a custom target path                                                                       | Higher-complexity fallback experiment                                                                  | [Sticky-Disk Options](#sticky-disk-options)                                                                                          |
+| Speed up repeated checkouts of a large repository                | Sticky disk with `git` mode before `actions/checkout`                                                                                | Untested; checkout transport only                                                                      | [Git Checkout Mode](#git-checkout-mode)                                                                                              |
+| Repeat an exact, stable workload with a small target tree        | Whole-target archive through Magic Cache with source/build identity in the restore lineage                                           | Conditional narrow option                                                                              | [`rust-cache-mtime-checkout.yml`](../../../examples/workflows/rust-cache-mtime-checkout.yml)                                         |
+| Preserve a complete filesystem with explicit lifecycle ownership | Local EBS snapshot action and mounted snapshot root                                                                                  | Archived alternative                                                                                   | [`ebs-snapshot.yml`](../../../examples/workflows/ebs-snapshot.yml)                                                                   |
 
 Do not combine archive-managed and sticky/snapshot-managed ownership of the same Cargo paths. The canonical compatibility rule is in [Cargo Path Coverage](../../concepts/cargo-path-coverage.md#compatibility-rule-canonical).
 
 ## Version Boundary
 
-Live documentation and release-source review: October 15, 2026, against [RunsOn v3.5.0](https://github.com/runs-on/runs-on/releases/tag/v3.5.0) and `runs-on/action` `main` at `cb1cb4f`. A test stack was upgraded from v3.4.0 to v3.5.0 with isolation enabled and used for the [Magic Cache benchmark](../../evidence/runs-on-magic-cache-sccache-vs-mbx.md). The [provider source map](../../providers/runs-on.md) lists the pages checked, and the [implementation reference](../../reference/compiler-cache-implementation.md#release-refresh-2026-10-15) owns the versioned behavior.
+Live documentation and release-source review: November 2, 2026, against [RunsOn v3.5.1](https://github.com/runs-on/runs-on/releases/tag/v3.5.1), the public v3.6.0-rc.2 template, and [`runs-on/action` v2.6.0](https://github.com/runs-on/action/releases/tag/v2.6.0). A test stack with isolation enabled ran v3.5.0 for the [Magic Cache benchmark](../../evidence/runs-on-magic-cache-sccache-vs-mbx.md) and v3.6.0-rc.2 for the [agent remote-cache smoke test](../../evidence/runs-on-remote-cache-mbx-manifests.md). The [provider source map](../../providers/runs-on.md) lists the pages checked, and the [implementation reference](../../reference/compiler-cache-implementation.md#release-refresh-2026-11-02) owns the versioned behavior.
 
-- Sticky disks require RunsOn v3.2.0 or newer. Magic Cache serves sccache's GitHub Actions cache backend from v3.5.0.
+- Sticky disks require RunsOn v3.2.0 or newer. Magic Cache serves sccache's GitHub Actions cache backend from v3.5.0. `remote_cache` requires v3.6.0; on older stacks the action warns and builds without a remote cache.
 - RunsOn v2 entered critical-fixes-only support after September 15, 2026. Treat a v3 migration as a separate infrastructure project with a parallel stack, representative workflow tests, and a rollback window.
 - v3.5.0 moved Linux jobs to `/home/runner/work`. Caches keyed on the absolute workspace path miss once after upgrading.
 - `runs-on/action@v2` sets `sticky_wait_timeout` to `15m` by default; set it explicitly.
@@ -67,46 +67,46 @@ Use a fresh prefix when cutting over from target caching. Keep PR jobs restore-o
 
 ## Compiler caches through Magic Cache
 
-Enable `EnableCacheIsolation` first. Magic Cache then stores each repository's entries under its own scoped prefix with GitHub's branch rules: a job reads its own ref, its base branch and the default branch, and writes only its own ref. Low-trust triggers and `cache-mode: read` get read-only tokens. Without isolation, Magic Cache data stays in `cache/*`, which every runner of the stack can write, so the scoping is logical only.
+Enable `EnableCacheIsolation` first. Magic Cache then stores each repository's entries under its own scoped prefix with GitHub's branch rules: a job reads its own ref, its base branch and the default branch, and writes only its own ref. Low-trust triggers and `cache-mode: read` get read-only tokens. Without isolation, Magic Cache data stays in `cache/*`, which every runner of the stack can write, so the scoping is logical only. The agent's `remote_cache` entries follow the same branch scoping, and isolation covers them.
 
-Two per-object compiler-cache integrations use this path. Both were open pull requests on 2026-10-15; use their released inputs once available:
+`runs-on/action` v2.6.0 configures per-object compiler caches through the RunsOn agent with `remote_cache`. It requires RunsOn v3.6.0, a release candidate on 2026-11-02:
 
 ```yaml
-# sccache (runs-on/action#78): install sccache 0.10.0 or newer before the action
+# sccache: install it after the action and before compiling
+- uses: runs-on/action@v2
+  with:
+    remote_cache: sccache
 - uses: taiki-e/install-action@v2
   with:
     tool: sccache@0.18.0
-- uses: runs-on/action@v2
-  with:
-    sccache: true
 
-# Mr. Boxington (runs-on/action#65)
+# Mr. Boxington: set it up after the action
 - uses: runs-on/action@v2
   with:
-    mbx: true
-- uses: jdx/mr-boxington-action@v1
+    remote_cache: mbx
+- uses: jdx/mr-boxington-action@v1.7.2
   with:
     backend: remote
 ```
 
-Measured on ruff with 32-vCPU runners ([evidence](../../evidence/runs-on-magic-cache-sccache-vs-mbx.md)):
+Neither path has been benchmarked here. The archived benchmark measured the unreleased Magic Cache integrations they replaced, on ruff with 32-vCPU runners ([evidence](../../evidence/runs-on-magic-cache-sccache-vs-mbx.md)):
 
-| Build                                 | No cache   | `sccache: true` | `mbx: true` |
-| ------------------------------------- | ---------- | --------------- | ----------- |
-| Cold                                  | 32.5 s     | 60.0 s          | 35.5 s      |
-| Warm, another runner                  | about 32 s | 11.7 s          | 7.3 s       |
-| Pull request changing a central crate | 32.0 s     | 54.5 s          | 27.1 s      |
+| Build                                 | No cache   | `sccache: true` (#78) | `mbx: true` helper (#65) |
+| ------------------------------------- | ---------- | --------------------- | ------------------------ |
+| Cold                                  | 32.5 s     | 60.0 s                | 35.5 s                   |
+| Warm, another runner                  | about 32 s | 11.7 s                | 7.3 s                    |
+| Pull request changing a central crate | 32.0 s     | 54.5 s                | 27.1 s                   |
 
-- `sccache: true` caches only eligible compilations. On a miss it delays dependent crates until the whole compile is done, so on a large runner a cold build, or a pull request that changes a central crate, can be slower than no cache. Pin the sccache version, because each release starts an empty cache, and keep `CARGO_INCREMENTAL=0`.
-- `mbx: true` publishes only from pushes to protected branches. Pull requests read their base branch's objects and rebuild their own changes on every push. It stores about 7× more than sccache for the same build (1.7 GiB versus 240 MiB on ruff).
-- Both store entries that are never rewritten while in use. With fixed retention (default 10 days; hits do not extend it), long-lived dependency entries expire together. Raise `S3CacheExpirationInDays` if that periodic cold rebuild matters.
-- sccache keeps every entry under one cache version. Magic Cache's lookup index covers a version directory only below 50,000 entries, which a busy default branch can reach within the retention window. The mbx helper spreads its entries over 16 versions.
+- sccache's miss path is in its client, not its storage: on a miss it delays dependent crates until the whole compile is done, so on a large runner a cold build, or a pull request that changes a central crate, can be slower than no cache with any backend. The action's pull request reports 12.2 s warm against 32 s without a cache for ruff's `cargo build -p ruff` through the agent ([#81](https://github.com/runs-on/action/pull/81)); that is a vendor measurement. Pin the sccache version, because each release starts an empty cache, and keep `CARGO_INCREMENTAL=0`.
+- mbx publishes only from pushes to protected branches. Pull requests read their base branch's objects and rebuild their own changes on every push. Set `MBX_REMOTE_NAMESPACE` before the action to separate namespaces. The agent ignores conditional writes, so concurrent publishers of one manifest can lose each other's predictions ([evidence](../../evidence/runs-on-remote-cache-mbx-manifests.md)); a single publisher worked end to end on v3.6.0-rc.2.
+- The helper stored about 7× more than sccache for the same build (1.7 GiB versus 240 MiB on ruff). Storage through the agent was not measured.
+- Whether Magic Cache's fixed retention (default 10 days; hits do not extend it) and 50,000-entry lookup index apply to agent-stored entries was not assessed.
 
 Choose on the target runner size and change pattern, measured with the [procedure](../../operations/measuring-cache-performance.md). Keep direct `rustc` as the rollback.
 
 ## Direct S3 `sccache`
 
-`sccache: s3` writes straight to the stack's S3 bucket. It is legacy on RunsOn v3.5.0, where the action warns and recommends `sccache: true`. It remains the configuration behind the archived [S3 benchmarks](../../evidence/cache-strategy-benchmarks.md) and the [canary workflow](../../../examples/workflows/runs-on-sccache-canary.yml):
+`sccache: s3` writes straight to the stack's S3 bucket. It is released and unchanged in action v2.6.0, whose documentation points to `remote_cache: sccache` for branch scoping and isolation; when both are set, `remote_cache` wins. It remains the configuration behind the archived [S3 benchmarks](../../evidence/cache-strategy-benchmarks.md) and the [canary workflow](../../../examples/workflows/runs-on-sccache-canary.yml):
 
 ```yaml
 - uses: runs-on/action@v2
@@ -125,12 +125,13 @@ Keep `CARGO_INCREMENTAL=0`, leave `target/` on local runner storage, print stati
 
 ## Mr. Boxington backend boundary
 
-| Interface                                        | Responsibility                                                                              | Status on 2026-10-15                                                                                                         |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `jdx/mr-boxington-action` with `backend: github` | `objects` or `target` payload archives through Magic Cache                                  | Released; qualified object-mode canary ([D9](../../decisions/README.md))                                                     |
-| `mbx: true`                                      | A helper in the job serving mbx's remote protocol from Magic Cache, per object and isolated | Open [runs-on/action#65](https://github.com/runs-on/action/pull/65); measured, and validated on Linux, container and Windows |
-| Direct MBX `s3://` to the stack bucket           | Per-object storage with the runner role                                                     | Rejected: not isolated, and RunsOn is retiring direct-S3 adapters                                                            |
-| `mr-boxington-cache` server                      | Self-hosted server with OIDC grants and protocol extensions                                 | Not pursued on RunsOn because it requires deployed infrastructure; untested here                                             |
+| Interface                                        | Responsibility                                                                              | Status on 2026-11-02                                                                                                                                                                                                 |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `jdx/mr-boxington-action` with `backend: github` | `objects` or `target` payload archives through Magic Cache                                  | Released; qualified object-mode canary ([D9](../../decisions/README.md))                                                                                                                                             |
+| `remote_cache: mbx`                              | `MBX_REMOTE_URL` in the agent's key/value cache, per object, branch-scoped and isolated     | Released in action v2.6.0; needs RunsOn v3.6.0; [smoke-tested](../../evidence/runs-on-remote-cache-mbx-manifests.md) on v3.6.0-rc.2; conditional manifest writes ignored                                             |
+| `mbx: true`                                      | A helper in the job serving mbx's remote protocol from Magic Cache, per object and isolated | Closed unreleased ([runs-on/action#65](https://github.com/runs-on/action/pull/65)), superseded by `remote_cache: mbx`; measured in the [Magic Cache benchmark](../../evidence/runs-on-magic-cache-sccache-vs-mbx.md) |
+| Direct MBX `s3://` to the stack bucket           | Per-object storage with the runner role                                                     | Rejected: not isolated, and RunsOn is retiring direct-S3 adapters                                                                                                                                                    |
+| `mr-boxington-cache` server                      | Self-hosted server with OIDC grants and protocol extensions                                 | Not pursued on RunsOn because it requires deployed infrastructure; untested here                                                                                                                                     |
 
 See [Mr. Boxington remote backends](../../research/mr-boxington-remote-backends.md) for the history and remaining proposals.
 
@@ -224,7 +225,7 @@ Prefer supported sticky disks for new post-v3.2 experiments. Keep the local snap
 Use the [storage topology reference](../../concepts/storage-topologies.md) for the generic model and the [RunsOn storage details](../../reference/runson-cache-and-disk-details.md#runner-local-and-shared-storage) for platform-specific mount paths, lifetime, and availability.
 
 - Enable Magic Cache isolation (`EnableCacheIsolation: "true"`). It is off by default, and enabling it makes the first build per repository and branch cold.
-- Isolation covers the Magic Cache protocol only. Direct S3 clients and job code keep the runner role's stack-shared `cache/*` access; RunsOn recommends a separate stack for untrusted repositories.
+- Isolation covers the Magic Cache protocol and the agent's `remote_cache` only. Direct S3 clients and job code keep the runner role's stack-shared `cache/*` access; RunsOn recommends a separate stack for untrusted repositories. The `remote_cache` URLs stand for the job's runtime token, so any process in the job that reads them can use the job's cache scopes on that runner.
 - Local instance-store NVMe suits a disposable target with remote compiler objects. It survives reboot but loses data on stop/termination; an NVMe device name alone does not prove instance-store backing.
 - Linux `extras=tmpfs` takes precedence over automatic NVMe placement and competes with compilation for RAM. It provides no cross-job durability by itself.
 - EFS is an explicitly enabled Linux Flex shared filesystem. Verify that it is mounted before writing; the docs describe a missing/disabled mount as silently skipped.
@@ -251,4 +252,4 @@ Before changing this deployment map, verify the current RunsOn stack requirement
 
 ## Proposed improvements
 
-The [archived RunsOn sccache research](../../research/runs-on-sccache/README.md) designed a gateway, broker and trust contract for direct S3 `sccache`; RunsOn v3.5.0's isolated Magic Cache and its per-object integrations supersede most of it. Open proposals are in [Research](../../research/README.md).
+The [archived RunsOn sccache research](../../research/runs-on-sccache/README.md) designed a gateway, broker and trust contract for direct S3 `sccache`; RunsOn's isolated Magic Cache and the agent's `remote_cache` supersede most of it. Open proposals are in [Research](../../research/README.md).

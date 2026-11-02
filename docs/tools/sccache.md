@@ -2,11 +2,11 @@
 
 ## Summary
 
-| Field         | Value                                                                                                                                                               |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Status        | Qualified candidate ([D7](../decisions/README.md)); on RunsOn v3.5+, prefer the isolated Magic Cache mode over direct S3                                            |
-| Use when      | Jobs start with a clean target, source changes frequently, and eligible compiler outputs are reusable across commits.                                               |
-| Main tradeoff | Cargo orchestration, per-object remote operations, non-cacheable calls, build scripts, and final linking still run on every job; misses also lose Cargo pipelining. |
+| Field         | Value                                                                                                                                                                         |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Status        | Qualified candidate ([D7](../decisions/README.md)); on RunsOn, prefer `remote_cache: sccache` through the agent (RunsOn v3.6.0+) over direct S3; that path is unmeasured here |
+| Use when      | Jobs start with a clean target, source changes frequently, and eligible compiler outputs are reusable across commits.                                                         |
+| Main tradeoff | Cargo orchestration, per-object remote operations, non-cacheable calls, build scripts, and final linking still run on every job; misses also lose Cargo pipelining.           |
 
 ## Related Files
 
@@ -62,18 +62,19 @@ Old compiler objects can remain in S3 until lifecycle expiry without being downl
 
 ## RunsOn backends
 
-RunsOn has two sccache integrations. The canonical configuration is in the [RunsOn deployment map](../deployments/runs-on/README.md#compiler-caches-through-magic-cache).
+RunsOn has two released sccache integrations in runs-on/action v2.6.0. The canonical configuration is in the [RunsOn deployment map](../deployments/runs-on/README.md#compiler-caches-through-magic-cache) and the versioned behavior in the [implementation reference](../reference/compiler-cache-implementation.md#remote_cache-sccache).
 
-| Input           | Backend                                                                                                                                                    | Isolation                                                         | Status on 2026-10-15                                                          |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `sccache: true` | sccache's GitHub Actions cache backend served by Magic Cache (RunsOn v3.5.0+); the action starts the server and keeps the runtime token out of later steps | GitHub branch scoping and the stack's cache isolation             | Open [runs-on/action#78](https://github.com/runs-on/action/pull/78); measured |
-| `sccache: s3`   | Direct S3 in the stack bucket, with the runner role                                                                                                        | None at the IAM level: every job on the stack can write `cache/*` | Released; legacy on v3.5.0; basis of the archived S3 benchmarks               |
+| Input                   | Backend                                                                                                     | Isolation                                                         | Status on 2026-11-02                                                                                                      |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `remote_cache: sccache` | sccache's WebDAV storage served by the RunsOn agent (RunsOn v3.6.0+), stored in the stack's S3 cache bucket | GitHub branch scoping and the stack's cache isolation             | Released; needs RunsOn v3.6.0, a release candidate on 2026-11-02; not measured here                                       |
+| `sccache: s3`           | Direct S3 in the stack bucket, with the runner role                                                         | None at the IAM level: every job on the stack can write `cache/*` | Released; basis of the archived S3 benchmarks                                                                             |
+| `sccache: true`         | sccache's GitHub Actions cache backend served by Magic Cache (RunsOn v3.5.0+)                               | GitHub branch scoping and the stack's cache isolation             | Closed unreleased ([runs-on/action#78](https://github.com/runs-on/action/pull/78)); measured in the Magic Cache benchmark |
 
-Both require installing `sccache` separately; `sccache: true` requires it before the action.
+Each requires installing `sccache` separately. With `remote_cache: sccache`, install it after the action and before compiling; the first client starts the daemon with the exported settings.
 
 ## Trust And Isolation
 
-- With `sccache: true` on a stack with Magic Cache isolation, writes are limited by the job's GitHub cache token: a pull request writes only its own scope, and low-trust triggers only read.
+- With `remote_cache: sccache` on a stack with Magic Cache isolation, writes are limited by the job's GitHub cache token: a pull request writes only its own scope, and low-trust triggers only read. The WebDAV URL stands for the job's token, so any process in the job that reads it can use those scopes on the runner.
 - Direct S3 traffic does not inherit that isolation. `SCCACHE_S3_RW_MODE=READ_ONLY` limits `sccache` itself, but arbitrary workflow code can still use the runner role's stack-wide permissions. Use direct S3 only where every job is trusted, or enforce read-only access with a separate role or stack.
 
 The writer policy must be enforced by credentials or an equivalent infrastructure boundary, not only by a workflow condition.
@@ -107,7 +108,7 @@ Even a perfect cacheable hit rate leaves:
 - Warm-cache and cold-population behavior differ.
 - On a miss, the client passes rustc's output to Cargo only when the compile has finished, so Cargo cannot start dependent crates early (pipelining). On a large runner a cold build, or a change to a central crate, can be slower than no cache.
 - Every lookup, hits included, first runs rustc with `--emit dep-info` to list the crate's sources.
-- The GitHub Actions backend keeps all entries under one version that includes sccache's own version, so each upgrade starts empty, and a busy scope can exceed Magic Cache's 50,000-entry lookup index.
+- The GitHub Actions backend, which the unreleased `sccache: true` used, keeps all entries under one version that includes sccache's own version, so each upgrade starts empty, and a busy scope can exceed Magic Cache's 50,000-entry lookup index. Whether that index applies to the agent's WebDAV storage was not assessed.
 - Direct object storage needs lifecycle, IAM, namespace, monitoring, and cost ownership.
 - A compiler-cache outage or wrapper failure needs a tested rollback to direct rustc execution.
 
@@ -119,7 +120,7 @@ Even a perfect cacheable hit rate leaves:
 
 ## Decision
 
-[D7](../decisions/README.md) owns the status. On RunsOn v3.5+, use the isolated Magic Cache mode rather than direct S3, and qualify it on the target runner size and change pattern: its warm benefit can be outweighed by its miss path. Do not combine it with a separate input-only Cargo archive by default, do not enable client-side or multilevel modes from architecture claims alone, keep a direct-rustc rollback, and do not adopt any mode from hit rate alone.
+[D7](../decisions/README.md) owns the status. On RunsOn, use `remote_cache: sccache` through the agent rather than direct S3, and qualify it on the target runner size and change pattern: its warm benefit can be outweighed by its miss path, which is in sccache's client whatever the storage. Do not combine it with a separate input-only Cargo archive by default, do not enable client-side or multilevel modes from architecture claims alone, keep a direct-rustc rollback, and do not adopt any mode from hit rate alone.
 
 ## Upstream References
 

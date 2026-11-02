@@ -1,8 +1,8 @@
 # Mr. Boxington remote backends on RunsOn
 
-**Status: a per-object Magic Cache helper (`mbx: true`) is implemented in an open runs-on/action pull request and measured; direct S3 to the stack bucket is rejected for RunsOn; the cache server is not pursued on RunsOn. Reviewed 2026-10-15.**
+**Status: `remote_cache: mbx` in runs-on/action v2.6.0 serves mbx's objects from the RunsOn agent's key/value cache; it needs RunsOn v3.6.0 and is smoke-tested only. The measured per-object Magic Cache helper (`mbx: true`) closed unreleased; direct S3 to the stack bucket is rejected for RunsOn; the cache server is not pursued on RunsOn. Reviewed 2026-11-02.**
 
-This page separates MBX backend selection from the GitHub action payload modes. It records the source contract, the RunsOn integration boundary and its history, the direct-S3 experiment, and the helper now proposed upstream. No RunsOn MBX input was released on 2026-10-15.
+This page separates MBX backend selection from the GitHub action payload modes. It records the source contract, the RunsOn integration boundary and its history, the direct-S3 experiment, the measured helper, and the released agent integration.
 
 ## Configuration layers
 
@@ -15,15 +15,32 @@ This page separates MBX backend selection from the GitHub action payload modes. 
 
 Since action v1.6.0 the backend values are `local`, `github` and `remote` (`server` is an alias), and `remote` keeps an `MBX_REMOTE_*` configuration exported by an earlier step. RunsOn Magic Cache transparently backs the GitHub archive path, including both `objects` and `target`, so RunsOn needs no settings for those modes. A RunsOn feature configures a native object remote instead.
 
-| Interface     | What it configures                                           | Status on 2026-10-15                                                                                                                                      |
-| ------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mbx: true`   | A helper in the job that stores mbx's objects in Magic Cache | Open [runs-on/action#65](https://github.com/runs-on/action/pull/65); measured                                                                             |
-| `mbx: s3`     | Direct per-object S3 access with the runner role             | Withdrawn: not isolated (every job on the stack can write `cache/*`), measured slower than action objects once, and RunsOn is retiring direct-S3 adapters |
-| `mbx: server` | A managed `mr-boxington-cache` service                       | Not pursued: the RunsOn maintainer declined integrations that need deployed infrastructure; untested here                                                 |
+| Interface           | What it configures                                           | Status on 2026-11-02                                                                                                                                         |
+| ------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `remote_cache: mbx` | `MBX_REMOTE_URL` in the RunsOn agent's key/value cache       | Released in runs-on/action v2.6.0; needs RunsOn v3.6.0, a release candidate on 2026-11-02; [smoke-tested](../evidence/runs-on-remote-cache-mbx-manifests.md) |
+| `mbx: true`         | A helper in the job that stores mbx's objects in Magic Cache | Closed unreleased ([runs-on/action#65](https://github.com/runs-on/action/pull/65)), superseded by `remote_cache: mbx`; measured                              |
+| `mbx: s3`           | Direct per-object S3 access with the runner role             | Withdrawn: not isolated (every job on the stack can write `cache/*`), measured slower than action objects once, and RunsOn is retiring direct-S3 adapters    |
+| `mbx: server`       | A managed `mr-boxington-cache` service                       | Not pursued: the RunsOn maintainer declined integrations that need deployed infrastructure; untested here                                                    |
+
+## Agent key/value cache (`remote_cache: mbx`)
+
+Status: released in [runs-on/action v2.6.0](https://github.com/runs-on/action/blob/v2.6.0/README.md#remote_cache-mbx) through [#81](https://github.com/runs-on/action/pull/81), which builds on the helper below. It requires RunsOn v3.6.0. The [implementation reference](../reference/compiler-cache-implementation.md#remote_cache-mbx) owns its versioned behavior.
+
+The action registers the job's runtime token with the RunsOn agent and exports `MBX_REMOTE_URL`, a plain-HTTP path in the agent's key/value cache standing for that token, and `MBX_REMOTE_NAMESPACE`. The agent stores entries in the stack's S3 cache bucket with GitHub's branch scoping; the stack's cache isolation covers them. Nothing runs in the job, and mbx sends no token.
+
+| Design point | Agent key/value cache                                                                    | Helper (`mbx: true`)                                               |
+| ------------ | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Transport    | The RunsOn agent's key/value protocol to S3                                              | The GitHub Actions cache protocol through Magic Cache              |
+| Manifests    | Strong `ETag` on `GET`; `PUT` ignores `If-Match` and `If-None-Match` and always replaces | Strong `ETag` per revision; `If-Match` and `If-None-Match` checked |
+| Namespaces   | One URL path per mbx namespace; the agent ignores mbx's namespace header                 | Read from mbx's header                                             |
+| Capabilities | A stored document claiming no optional features                                          | Served by the helper, no optional features                         |
+| Lifecycle    | No process in the job                                                                    | A detached helper, stopped and drained by the post step            |
+
+A [smoke test on v3.6.0-rc.2](../evidence/runs-on-remote-cache-mbx-manifests.md) published 26 compilations from one job and restored all 26, prefetched, on a fresh runner. The ignored conditions mean that two jobs publishing the same task manifest at once can drop each other's predictions without either noticing; a lost prediction leaves those compilations without a key to look up on later fresh runners. The question is open on [runs-on/action#81](https://github.com/runs-on/action/pull/81#issuecomment-6567779634).
 
 ## Magic Cache helper (`mbx: true`)
 
-Status: implemented in the open [runs-on/action#65](https://github.com/runs-on/action/pull/65) (2026-10-15), measured, and validated on Linux, a `rust:1` container and Windows. It replaced the earlier `mbx: s3` version of that PR, which exported a direct-S3 remote.
+Status: implemented in [runs-on/action#65](https://github.com/runs-on/action/pull/65), measured, and validated on Linux, a `rust:1` container and Windows on 2026-10-15; closed unreleased on 2026-11-02 in favour of `remote_cache: mbx`. It replaced the earlier `mbx: s3` version of that PR, which exported a direct-S3 remote. The design below is kept because the [Magic Cache benchmark](../evidence/runs-on-magic-cache-sccache-vs-mbx.md) measured it.
 
 The action starts its own binary with `--mbx-serve` as a detached helper. The helper serves the [mbx remote protocol baseline and conditional manifests](../reference/compiler-cache-implementation.md#mr-boxington-v1240-remote-protocol) on `127.0.0.1` and stores each object as a GitHub Actions cache entry through Magic Cache, with the client shared with gocacheprog. Later steps get `MBX_REMOTE_URL`, `MBX_REMOTE_TOKEN` and, unless set, `MBX_REMOTE_NAMESPACE`; `jdx/mr-boxington-action` with `backend: remote` installs mbx and keeps that remote.
 
@@ -38,11 +55,11 @@ The action starts its own binary with `--mbx-serve` as a detached helper. The he
 
 Measured results are in the [Magic Cache benchmark](../evidence/runs-on-magic-cache-sccache-vs-mbx.md): fastest of `sccache: true`, the helper and no cache in every scenario on ruff with 32 vCPUs, at about 7× sccache's storage.
 
-Remaining limits:
+Remaining limits, which also apply to `remote_cache: mbx`:
 
 - Pull requests only read, because mbx's client publishes only from protected-branch pushes. A pull request rebuilds its own changes on every push. The maintainer declined pull-request writes on remotes "for now" ([jdx/mr-boxington#536](https://github.com/jdx/mr-boxington/discussions/536)).
-- Objects are stored uncompressed, and the helper offers no batches or blob packs.
-- Objects are never rewritten while in use, so fixed Magic Cache retention expires long-lived objects together.
+- Objects are stored uncompressed, and neither server offers batches or blob packs.
+- With the helper, objects were never rewritten while in use, so fixed Magic Cache retention expired long-lived objects together. Retention of agent-stored entries was not assessed.
 
 ## Existing cache server
 
@@ -125,11 +142,12 @@ Direct S3 produced 771 total warm hits with zero misses, so the integration was 
 
 ## Proposed upstream work
 
-For the helper:
+For the RunsOn agent's key/value cache:
 
-- Compress stored objects, or advertise zstd so mbx uploads compressed bodies, to reduce the 7× storage gap with sccache.
+- Honour `If-Match` and `If-None-Match` on `PUT` and answer 412 on a mismatch, so mbx can merge concurrent manifest updates.
+- Compress stored objects, or let mbx upload compressed bodies, to reduce the 7× storage gap the helper showed against sccache.
 - Offer batched lookups or blob packs if prefetch turns out latency-bound on larger object counts.
-- Have Magic Cache refresh entries on hits in writable scopes, or recommend a longer retention, so long-lived objects do not expire together.
+- Refresh entries on hits in writable scopes, or recommend a longer retention, so long-lived objects do not expire together.
 
 For Mr. Boxington:
 
@@ -140,7 +158,7 @@ The direct-S3 items from the 2026-09-22 review (compressed objects or client pac
 
 ## Promotion criteria
 
-- Release of `mbx: true`, then a repeat of the benchmark on the target runner size, including smaller runners and a leaf-crate change.
+- RunsOn v3.6.0 released, then a benchmark of `remote_cache: mbx` on the target runner size, including smaller runners and a leaf-crate change.
 - Measure S3 requests, stored bytes over a full retention window, and complete job cost.
 - Test concurrent publishers updating one manifest, outage behavior, cancellation and lifecycle expiry.
 - Preserve direct compilation and action object mode as rollback paths.
@@ -155,6 +173,8 @@ The direct-S3 items from the 2026-09-22 review (compressed objects or client pac
 - [RunsOn caching](https://runs-on.com/docs/performance/caching/)
 - [RunsOn action v2.3.1](https://github.com/runs-on/action/blob/v2.3.1/action.yml)
 - [runs-on/action#65: `mbx: true`](https://github.com/runs-on/action/pull/65)
+- [runs-on/action v2.6.0 `remote_cache: mbx`](https://github.com/runs-on/action/blob/v2.6.0/README.md#remote_cache-mbx) and [#81](https://github.com/runs-on/action/pull/81)
+- [Mr. Boxington protocol compatibility, v1.29.1](https://github.com/jdx/mr-boxington/blob/v1.29.1/docs/protocol-compatibility.md#remote-cache-protocol)
 - [Mr. Boxington remote cache, v1.24.0](https://github.com/jdx/mr-boxington/blob/v1.24.0/docs/remote-cache.md)
 - [Aurora DSQL PostgreSQL compatibility](https://docs.aws.amazon.com/aurora-dsql/latest/userguide/working-with-postgresql-compatibility.html)
 - [Aurora DSQL authentication and authorization](https://docs.aws.amazon.com/aurora-dsql/latest/userguide/authentication-authorization.html)

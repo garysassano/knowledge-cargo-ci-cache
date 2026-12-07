@@ -52,7 +52,7 @@ steps:
       save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
 ```
 
-Use a fresh prefix when changing from whole-target caching so no old target lineage can be restored. Allow one trusted canonical writer; PR jobs should normally restore without saving.
+Use a fresh prefix when changing from whole-target caching so no old target lineage can be restored. Allow one trusted canonical writer; PR jobs should normally restore without saving. Since Cargo 1.99 disables incremental compilation automatically whenever `CI` is set (see [Cargo Path Coverage](../concepts/cargo-path-coverage.md#build-directory-layout-and-cache-hygiene-cargo-1991100)), `CARGO_INCREMENTAL: "0"` is only required for older toolchains or local reproductions.
 
 `cache-bin: false` keeps setup tools outside the Cargo-input archive. Install stable tools through the runner image or a dedicated setup layer such as [mise](../operations/mise-tool-setup.md).
 

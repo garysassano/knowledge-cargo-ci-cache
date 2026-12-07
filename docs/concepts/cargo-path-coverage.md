@@ -78,6 +78,14 @@ RunsOn's built-in sticky `rust` mode covers Cargo registry and Git inputs only. 
 
 The archived EBS snapshot approach covers these paths with greater filesystem continuity, but it is not the selected deployment because of its operational and lifecycle complexity.
 
+## Build Directory Layout And Cache Hygiene (Cargo 1.99–1.100)
+
+Reviewed on 2026-12-07 against upstream Cargo releases and the Rust Security Response Team advisory:
+
+- **Cargo 1.100 Build Dir Layout v2 ([Announcing Rust 1.100.0](https://blog.rust-lang.org/2026/11/12/Rust-1.100.0/), [build cache doc](https://doc.rust-lang.org/stable/cargo/reference/build-cache.html)):** Intermediate build artifacts in `build-dir` are now organized by build step with the build-configuration hash on the parent directory rather than file names, reducing cache collisions across differing `--features` flags and shared worktree build directories. The internal layout remains unstable; CI tools and cache pruners that inspect intermediate artifacts should rely on Cargo's JSON messages rather than hardcoded `target/` subdirectory shapes.
+- **Cargo 1.99 CI incremental default ([Cargo 1.99 changelog](https://doc.rust-lang.org/stable/cargo/CHANGELOG.html#cargo-199-2026-10-01)):** Cargo automatically disables incremental compilation whenever the `CI` environment variable is set (`cargo#17220`). Keeping `CARGO_INCREMENTAL=0` explicit remains harmless and still covers toolchains older than 1.99 or non-`CI` benchmark harnesses.
+- **Miri `target/` cache secret exposure ([2026-09-21 Rust Blog advisory](https://blog.rust-lang.org/2026/09/21/github-actions-leaking-secrets-when-miri-output-is-cached/)):** `cargo miri` persists process environment variables into `target/`. If a job on `main` or another trusted branch writes `target/` to GitHub Actions cache after running Miri with secrets in its environment, untrusted pull-request jobs that can read that cache can extract those secrets. Keep Miri runs out of shared `target/` caches or run Miri jobs without secrets.
+
 ## Compatibility Rule (Canonical)
 
 This is the canonical statement of decision [D6](../decisions/README.md). Other pages reference it instead of restating it.

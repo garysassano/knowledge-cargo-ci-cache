@@ -1,0 +1,65 @@
+# Declarative toolchain-news filters for knowledge-cargo-ci-cache.
+#
+# A post from garysassano/toolchain-news matches a topic when:
+#   date >= min_date (if set)
+#   AND (title matches topic_title OR text matches topic_body)
+#   AND NOT (title matches title_exclude)
+#
+# Patterns are case-insensitive Oniguruma regexes (compiled by jq).
+
+cargo-caching:
+  sources:
+    - cargo-changelog
+    - rust-releases
+  min_date: "2025-01-01"
+  docs_dir: docs
+  topic_title:
+    - "build-dir"
+    - "build dir"
+    - "cache"
+    - "incremental"
+  topic_body:
+    - "build\\.build-dir"
+    - "build-dir"
+    - "build dir"
+    - "BuildDirLayout"
+    - "checksum-freshness"
+    - "mtime-on-use"
+    - "fingerprint"
+    - "incremental compilation"
+    - "build\\.warnings"
+    - "CARGO_BUILD_WARNINGS"
+    - "build-cache"
+    - "cache collision"
+    - "artifact garbage collection"
+    - "timings"
+  title_exclude: []
+
+rust-blog:
+  sources:
+    - rust-blog
+  min_date: "2025-01-01"
+  docs_dir: docs
+  topic_title:
+    - "build dir"
+    - "cache"
+    - "miri"
+    - "parallel frontend"
+    - "cargo"
+    - "rustup"
+  topic_body:
+    - "build-dir"
+    - "build dir"
+    - "build\\.warnings"
+    - "checksum-freshness"
+    - "incremental compilation"
+    - "miri.*cache|cache.*miri"
+    - "parallel frontend"
+    - "RUSTUP_CONCURRENT_DOWNLOADS"
+  title_exclude:
+    - "Survey"
+    - "Summer of Code"
+    - "Outreachy"
+    - "Maintainer"
+    - "fund"
+    - "sponsor"

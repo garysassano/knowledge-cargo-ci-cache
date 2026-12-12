@@ -1,4 +1,4 @@
-# Declarative toolchain-news filters for knowledge-cargo-ci-cache.
+# Declarative toolchain-news filters for the cargo-cache topic of knowledge-cicd.
 #
 # A post from garysassano/toolchain-news matches a topic when:
 #   date >= min_date (if set)
@@ -12,7 +12,7 @@ cargo-caching:
     - cargo-changelog
     - rust-releases
   min_date: "2025-01-01"
-  docs_dir: docs
+  docs_dir: topics/cargo-cache/docs
   topic_title:
     - "build-dir"
     - "build dir"
@@ -39,7 +39,7 @@ rust-blog:
   sources:
     - rust-blog
   min_date: "2025-01-01"
-  docs_dir: docs
+  docs_dir: topics/cargo-cache/docs
   topic_title:
     - "build dir"
     - "cache"

@@ -1,0 +1,34 @@
+name: CI
+
+# Lints the repository root and the github-actions topic. The cargo-cache topic
+# has its own workflow.
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "news/**"
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Setup tools
+        uses: jdx/mise-action@v5
+        with:
+          mise_toml: |
+            [tools]
+            biome = "2.6.10"
+            # Maintained fork: rhysd/actionlint stalled at 1.7.12, without parallel steps.
+            "github:kjanat/actionlint" = "1.17.1"
+      - name: Biome
+        run: biome check .
+      - name: actionlint
+        run: actionlint .github/workflows/*.yml topics/github-actions/examples/*/*.yml

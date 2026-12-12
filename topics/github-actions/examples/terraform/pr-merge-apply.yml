@@ -1,0 +1,74 @@
+name: Terraform (PR merge apply)
+
+run-name: >-
+  ${{
+    (github.event_name == 'workflow_dispatch' && 'Terraform plan (manual)') ||
+    (github.event.pull_request.merged && format('Terraform apply: {0}', github.event.pull_request.title)) ||
+    format('Terraform plan: {0}', github.event.pull_request.title)
+  }}
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, closed]
+    paths:
+      - "terraform/**"
+  workflow_dispatch:
+    inputs:
+      tf_log:
+        description: Terraform log level
+        required: false
+        type: choice
+        options:
+          - TRACE
+          - DEBUG
+          - INFO
+          - WARN
+          - ERROR
+        default: ERROR
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terraform-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && !github.event.pull_request.merged }}
+
+env:
+  TF_ACTION: ${{ github.event_name == 'pull_request' && github.event.pull_request.merged && 'apply' || 'plan' }}
+  TF_LOG: ${{ inputs.tf_log || 'ERROR' }}
+
+jobs:
+  terraform:
+    if: github.event_name != 'pull_request' || github.event.action != 'closed' || github.event.pull_request.merged
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      checks: write
+      contents: read
+      id-token: write
+      pull-requests: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.17.2"
+
+      - name: Provision Terraform
+        uses: devsectop/tf-via-pr@v13
+        with:
+          working-directory: terraform
+          command: ${{ env.TF_ACTION }}
+          arg-lock: ${{ env.TF_ACTION == 'apply' }}

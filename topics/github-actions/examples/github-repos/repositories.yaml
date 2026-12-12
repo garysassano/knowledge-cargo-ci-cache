@@ -1,0 +1,40 @@
+# Schema
+schema:
+  # The repository name
+  sample-repo:
+    # The repository options for the repository.
+    repository_options:
+      # The visibility of the repository. Can be 'public' or 'private'. Defaults to 'private'.
+      visibility: private
+      # Flag to indicate whether the repository is a template. Defaults to false.
+      is_template: false
+      # The gitignore template to use for the repository. Defaults to null.
+      gitignore_template: null
+      # The license template to use for the repository. Defaults to null.
+      license_template: null
+      # The template repository to use for the repository. Defaults to null.
+      template:
+        # The owner of the template repository.
+        owner: null
+        # The name of the template repository.
+        repository: null
+        # Flag to indicate whether to include all branches from the template repository. Defaults to false.
+        include_all_branches: false
+    # The main branch options for the repository.
+    main_branch_options:
+      # Flag to indicate whether a linear history is required for the main branch. Defaults to false.
+      require_linear_history: false
+      # Flag to indicate whether signed commits are required for the main branch. Defaults to false.
+      require_signed_commits: false
+
+repositories:
+  repo1:
+    repository_options:
+      visibility: public
+      is_template: true
+      gitignore_template: node
+      license_template: mit
+    main_branch_options:
+      require_signed_commits: true
+      required_linear_history: true
+  repo2:

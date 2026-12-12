@@ -4,7 +4,7 @@ The documentation is organized by reader need first, then by ownership. Put info
 
 ## Scope and applicability
 
-Practical implementations in this repository target **open-source components running directly in GitHub Actions**, including container builds invoked by a GitHub Actions job. Keep the implementation, action/client, storage backend, and provider control plane distinct: an open-source wrapper does not make a hosted service open source, and a paid infrastructure dependency does not by itself determine the license of the client code.
+Practical implementations in this topic target **open-source components running directly in GitHub Actions**, including container builds invoked by a GitHub Actions job. Keep the implementation, action/client, storage backend, and provider control plane distinct: an open-source wrapper does not make a hosted service open source, and a paid infrastructure dependency does not by itself determine the license of the client code.
 
 Research coverage is deliberately broader. Preserve useful documentation from commercial/closed providers, other CI/build platforms, upstream issues, experimental implementations, and unstable Cargo features. Record the transferable mechanism and the dependency that prevents using that exact implementation in the practical scope. Source inclusion is not adoption, endorsement, or a request to migrate CI platforms.
 

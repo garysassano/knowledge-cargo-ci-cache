@@ -1,7 +1,7 @@
 name: News
 
 # Filters the raw toolchain-news archive through news/filters.yaml and adds
-# newly matched Cargo/Rust announcements to news/<topic>.md.
+# newly matched Cargo/Rust announcements to news/<inbox>.md.
 on:
   schedule:
     - cron: "47 5 * * *"
@@ -32,10 +32,12 @@ jobs:
           persist-credentials: false
 
       - name: Update topic inboxes
+        shell: bash
         run: |
           news/update.sh all --archive .toolchain-news | tee "$RUNNER_TEMP/added.tsv"
 
       - name: Commit
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

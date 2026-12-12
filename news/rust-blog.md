@@ -5,10 +5,10 @@ Filtered from `garysassano/toolchain-news` (`rust-blog`).
 | Date | Source | Title | Status | Link | Notes |
 | --- | --- | --- | --- | --- | --- |
 | 2026-11-16 | rust-blog | Enabling the parallel frontend on nightly | 🆕 | [Source](https://blog.rust-lang.org/2026/11/16/enabling-parallel-frontend-on-nightly/) |  |
-| 2026-11-12 | rust-blog | Announcing Rust 1.100.0 | ✅ | [Source](https://blog.rust-lang.org/2026/11/12/Rust-1.100.0/) | Documented in docs/concepts/cargo-path-coverage.md, docs/research/cargo-freshness-alternatives.md |
+| 2026-11-12 | rust-blog | Announcing Rust 1.100.0 | ✅ | [Source](https://blog.rust-lang.org/2026/11/12/Rust-1.100.0/) | Documented in topics/cargo-cache/docs/concepts/cargo-path-coverage.md, topics/cargo-cache/docs/research/cargo-freshness-alternatives.md |
 | 2026-11-03 | rust-blog | Announcing rustup 1.29.3 | 🆕 | [Source](https://blog.rust-lang.org/2026/11/03/Rustup-1.29.3/) |  |
 | 2026-10-20 | rust-blog | Announcing rustup 1.29.2 | 🆕 | [Source](https://blog.rust-lang.org/2026/10/20/Rustup-1.29.2/) |  |
-| 2026-09-21 | rust-blog | GitHub Actions leaking secrets when Miri output is cached | ✅ | [Source](https://blog.rust-lang.org/2026/09/21/github-actions-leaking-secrets-when-miri-output-is-cached/) | Documented in docs/concepts/cargo-path-coverage.md |
+| 2026-09-21 | rust-blog | GitHub Actions leaking secrets when Miri output is cached | ✅ | [Source](https://blog.rust-lang.org/2026/09/21/github-actions-leaking-secrets-when-miri-output-is-cached/) | Documented in topics/cargo-cache/docs/concepts/cargo-path-coverage.md |
 | 2026-09-01 | rust-blog | Announcing rustup 1.29.1 | 🆕 | [Source](https://blog.rust-lang.org/2026/09/01/Rustup-1.29.1/) |  |
 | 2026-05-25 | rust-blog | Security Advisory for Cargo (CVE-2026-5223) | 🆕 | [Source](https://blog.rust-lang.org/2026/05/25/cve-2026-5223/) |  |
 | 2026-05-25 | rust-blog | Security Advisory for Cargo (CVE-2026-5222) | 🆕 | [Source](https://blog.rust-lang.org/2026/05/25/cve-2026-5222/) |  |

@@ -1,0 +1,291 @@
+name: Rust CDK CI/CD
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "app/**"
+      - "cdk/**"
+      - ".github/workflows/rust-cdk-cicd.yml"
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Deploy environment name
+        type: choice
+        required: false
+        options:
+          - staging
+          - production
+          - both
+        default: both
+      ui_api_url:
+        description: API base URL injected into the sample UI build
+        type: string
+        required: false
+        default: "https://api.example.com/v1"
+
+permissions:
+  contents: read
+
+jobs:
+  build_sample_lambda:
+    if: github.actor != 'dependabot[bot]'
+    runs-on:
+      - runs-on=${{ github.run_id }}
+      - cpu=12
+      - family=m8azn
+      - image=ubuntu24-full-x64
+      - extras=s3-cache
+
+    defaults:
+      run:
+        working-directory: app
+
+    env:
+      LAMBDA_NAME: sample-lambda
+      LAMBDA_BINARY: sample_lambda
+      CDK_LAMBDA_PATH: ${{ github.workspace }}/app/cdk/lambdas/sample-lambda
+
+    steps:
+      - name: Setup RunsOn Magic Cache
+        uses: runs-on/action@v2
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Zig
+        uses: mlugg/setup-zig@v2
+        with:
+          version: "0.16.0"
+          # Disable Zig global cache (not the compiler tarball cache) because cargo-lambda drives cargo-zigbuild.
+          use-cache: false
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+          targets: aarch64-unknown-linux-gnu
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app
+
+      - name: Install cargo-lambda
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-lambda
+
+      - name: Build Lambda binary
+        run: |
+          cargo lambda build \
+            --lambda-dir "$CDK_LAMBDA_PATH" \
+            --bin "$LAMBDA_BINARY" \
+            --flatten "$LAMBDA_BINARY" \
+            --release \
+            --arm64
+
+      - name: Upload Lambda binary
+        uses: actions/upload-artifact@v7
+        with:
+          name: sample-lambda
+          path: ${{ env.CDK_LAMBDA_PATH }}
+
+  build_sample_ui:
+    runs-on:
+      - runs-on=${{ github.run_id }}
+      - cpu=16
+      - family=m8a
+      - image=ubuntu24-full-x64
+      - extras=s3-cache
+
+    defaults:
+      run:
+        working-directory: app
+
+    env:
+      CONSOLE_UI_PATH: ${{ github.workspace }}/app/bins/sample_console_ui
+      API_URL: ${{ github.event_name == 'workflow_dispatch' && inputs.ui_api_url || vars.UI_API_URL || 'https://api.example.com/v1' }}
+
+    steps:
+      - name: Setup RunsOn Magic Cache
+        uses: runs-on/action@v2
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+          targets: wasm32-unknown-unknown
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ${{ env.CONSOLE_UI_PATH }}
+
+      - name: Install trunk
+        uses: taiki-e/install-action@v2
+        with:
+          tool: trunk
+
+      - name: Build sample UI
+        working-directory: ${{ env.CONSOLE_UI_PATH }}
+        env:
+          API_URL: ${{ env.API_URL }}
+        run: trunk build --release
+
+      - name: Upload UI dist
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-dist
+          path: ${{ env.CONSOLE_UI_PATH }}/dist
+
+  cdk-diff:
+    runs-on: ubuntu-latest
+    needs:
+      - build_sample_lambda
+      - build_sample_ui
+    permissions:
+      contents: read
+      id-token: write
+
+    defaults:
+      run:
+        working-directory: cdk
+
+    strategy:
+      fail-fast: false
+      matrix:
+        environment: >-
+          ${{
+            (github.event_name == 'push' && github.ref_name == 'main') && fromJSON('["staging", "production"]')
+            || (github.event_name == 'workflow_dispatch' && inputs.environment == 'both') && fromJSON('["staging", "production"]')
+            || (github.event_name == 'workflow_dispatch') && fromJSON(format('["{0}"]', inputs.environment))
+            || fromJSON('["staging"]')
+          }}
+
+    environment: ${{ matrix.environment }}
+
+    env:
+      ENVIRONMENT_NAME: ${{ matrix.environment }}
+      SAMPLE_LAMBDA_PATH: app/cdk/lambdas/sample-lambda
+      SAMPLE_UI_DIST_PATH: app/bins/sample_console_ui/dist
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Download sample Lambda
+        uses: actions/download-artifact@v8
+        with:
+          name: sample-lambda
+          path: ${{ env.SAMPLE_LAMBDA_PATH }}
+
+      - name: Download UI dist
+        uses: actions/download-artifact@v8
+        with:
+          name: ui-dist
+          path: ${{ env.SAMPLE_UI_DIST_PATH }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: "11"
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: pnpm
+          cache-dependency-path: cdk/pnpm-lock.yaml
+
+      - name: Install CDK dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE }}
+
+      - name: CDK diff
+        run: pnpm exec cdk diff --all
+
+  cdk-deploy:
+    runs-on: ubuntu-latest
+    needs:
+      - cdk-diff
+    permissions:
+      contents: read
+      id-token: write
+
+    defaults:
+      run:
+        working-directory: cdk
+
+    strategy:
+      fail-fast: false
+      matrix:
+        environment: >-
+          ${{
+            (github.event_name == 'push' && github.ref_name == 'main') && fromJSON('["staging", "production"]')
+            || (github.event_name == 'workflow_dispatch' && inputs.environment == 'both') && fromJSON('["staging", "production"]')
+            || (github.event_name == 'workflow_dispatch') && fromJSON(format('["{0}"]', inputs.environment))
+            || fromJSON('["staging"]')
+          }}
+
+    environment: ${{ matrix.environment }}
+
+    env:
+      ENVIRONMENT_NAME: ${{ matrix.environment }}
+      SAMPLE_LAMBDA_PATH: app/cdk/lambdas/sample-lambda
+      SAMPLE_UI_DIST_PATH: app/bins/sample_console_ui/dist
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Download sample Lambda
+        uses: actions/download-artifact@v8
+        with:
+          name: sample-lambda
+          path: ${{ env.SAMPLE_LAMBDA_PATH }}
+
+      - name: Download UI dist
+        uses: actions/download-artifact@v8
+        with:
+          name: ui-dist
+          path: ${{ env.SAMPLE_UI_DIST_PATH }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: "11"
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: pnpm
+          cache-dependency-path: cdk/pnpm-lock.yaml
+
+      - name: Install CDK dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE }}
+
+      - name: CDK deploy
+        run: pnpm exec cdk deploy --all --require-approval never

@@ -1,0 +1,48 @@
+name: Cargo cache topic
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "topics/cargo-cache/**"
+      - ".github/workflows/cargo-cache.yml"
+  pull_request:
+    paths:
+      - "topics/cargo-cache/**"
+      - ".github/workflows/cargo-cache.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: topics/cargo-cache
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Setup tools
+        uses: jdx/mise-action@v5
+        with:
+          mise_toml: |
+            [tools]
+            python = "3.15"
+            go = "1.27"
+            yq = "4.54.3"
+            # Maintained fork: rhysd/actionlint stalled at 1.7.12, without parallel steps.
+            "github:kjanat/actionlint" = "1.17.1"
+      - name: Documentation
+        run: python scripts/check_docs.py
+      - name: Documentation checker tests
+        run: python -m unittest discover -s scripts -p 'test_*.py'
+      - name: actionlint
+        run: actionlint examples/workflows/*.yml docs/research/runs-on-sccache/*.yml
+      - name: YAML
+        run: yq eval-all --exit-status 'true' examples/workflows/*.yml examples/actions/*/action.yml docs/research/runs-on-sccache/*.yml >/dev/null
+      - name: Snapshot action tests
+        working-directory: topics/cargo-cache/examples/actions/snapshot
+        run: go test ./...

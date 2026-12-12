@@ -16,7 +16,7 @@ Reviewed: 2026-09-06. Coverage includes runner providers, self-hosted cache desi
 | [Earthly](earthly.md)       | BuildKit cache mounts, sccache, and cargo-chef dependency layers.                                                         | Technical article collection, not a claim about current hosted-service availability. |
 | [BuildJet](buildjet.md)     | Historical provider archive-cache wrapper.                                                                                | No current dedicated Rust/sccache article identified in this review.                 |
 
-## Applicability to this repository
+## Applicability to this topic
 
 The [implementation scope](../README.md#scope-and-applicability) is open-source components used directly in GitHub Actions. Provider-managed services in this index are source material unless an independently usable open-source implementation is identified and qualified. A public action repository establishes the client interface, not the licensing or availability of the remote service. Depot CI-specific cache disks and Earthly-specific build examples are retained as other-platform references; their reusable mechanisms can inform an implementation within GitHub Actions.
 

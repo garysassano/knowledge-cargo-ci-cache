@@ -7,7 +7,7 @@ Filtered from `garysassano/toolchain-news` (`cargo-changelog`, `rust-releases`).
 | 2026-11-12 | rust-releases | Rust 1.100.0 | 🆕 | [Source](https://github.com/rust-lang/rust/releases/tag/1.100.0) |  |
 | 2026-11-12 | cargo-changelog | Cargo 1.100 | 🆕 | [Source](https://doc.rust-lang.org/stable/cargo/CHANGELOG.html#cargo-1100-2026-11-12) |  |
 | 2026-10-01 | rust-releases | Rust 1.99.0 | 🆕 | [Source](https://github.com/rust-lang/rust/releases/tag/1.99.0) |  |
-| 2026-10-01 | cargo-changelog | Cargo 1.99 | ✅ | [Source](https://doc.rust-lang.org/stable/cargo/CHANGELOG.html#cargo-199-2026-10-01) | Documented in docs/concepts/cargo-path-coverage.md |
+| 2026-10-01 | cargo-changelog | Cargo 1.99 | ✅ | [Source](https://doc.rust-lang.org/stable/cargo/CHANGELOG.html#cargo-199-2026-10-01) | Documented in topics/cargo-cache/docs/concepts/cargo-path-coverage.md |
 | 2026-08-20 | cargo-changelog | Cargo 1.98 | 🆕 | [Source](https://doc.rust-lang.org/stable/cargo/CHANGELOG.html#cargo-198-2026-08-20) |  |
 | 2026-07-09 | rust-releases | Rust 1.97.0 | 🆕 | [Source](https://github.com/rust-lang/rust/releases/tag/1.97.0) |  |
 | 2026-07-09 | cargo-changelog | Cargo 1.97 | 🆕 | [Source](https://doc.rust-lang.org/stable/cargo/CHANGELOG.html#cargo-197-2026-07-09) |  |

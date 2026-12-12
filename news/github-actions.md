@@ -1,6 +1,6 @@
 # GitHub Actions Inbox
 
-Filtered from `garysassano/provider-news` (`github-changelog`).
+Filtered from `garysassano/news-archive` (`github-changelog`).
 
 | Date | Source | Title | Status | Link | Notes |
 | --- | --- | --- | --- | --- | --- |

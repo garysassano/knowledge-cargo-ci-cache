@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Filters raw announcements from the archive repositories named in
-# news/filters.yaml (garysassano/toolchain-news, garysassano/provider-news) and
-# merges matching rows into news/<inbox>.md. Each archive is read from
+# Filters raw announcements from the archive repository named in
+# news/filters.yaml (garysassano/news-archive) and merges matching rows into news/<inbox>.md. Each archive is read from
 # <archives>/<archive name>; <archives> defaults to the parent of this repository.
 # Posts whose URL is already cited under the inbox's docs_dir are inserted as ✅
 # with a note naming the file that documents them; unseen posts are inserted as 🆕.
@@ -56,7 +55,7 @@ update_topic() {
   fi
 
   local archive
-  archive="$archives/$(jq -r --arg t "$topic" '.[$t].archive // "toolchain-news"' "$tmp/filters.json")"
+  archive="$archives/$(jq -r --arg t "$topic" '.[$t].archive // "news-archive"' "$tmp/filters.json")"
   if [[ ! -d "$archive/data" ]]; then
     echo "raw archive not found at $archive/data (pass --archives <dir> or set NEWS_ARCHIVES)" >&2
     exit 1

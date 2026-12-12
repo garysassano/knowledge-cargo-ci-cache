@@ -1,0 +1,132 @@
+name: TRIM benchmark
+
+# Measures how long deleting many files takes on GitHub-hosted Linux runners
+# with the root filesystem mounted with and without `discard`, and records
+# which cloud each job landed on. Results are printed as `RESULT {json}` lines
+# and summarized in topics/github-actions/runners.md.
+on:
+  workflow_dispatch:
+  push:
+    branches: [bench/trim-nodiscard]
+
+permissions:
+  contents: read
+
+# A newer run supersedes an older one; results come from the latest run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  measure:
+    name: ${{ matrix.image }} ${{ matrix.replicate }} (SDK delete ${{ matrix.sdk_mode }})
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [ubuntu-latest, ubuntu-26.04-arm]
+        replicate: [1, 2, 3, 4, 5, 6]
+        sdk_mode: [discard, nodiscard]
+    env:
+      IMAGE: ${{ matrix.image }}
+      REPLICATE: ${{ matrix.replicate }}
+      SDK_MODE: ${{ matrix.sdk_mode }}
+    steps:
+      - name: Describe the machine
+        run: |
+          set -euo pipefail
+          vendor=$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null || echo unknown)
+          product=$(cat /sys/class/dmi/id/product_name 2>/dev/null || echo unknown)
+          case "$vendor $product" in
+            *Microsoft*) cloud=azure ;;
+            *Amazon*) cloud=aws ;;
+            *) cloud=unknown ;;
+          esac
+          echo "CLOUD=$cloud" >> "$GITHUB_ENV"
+          root_dev=$(findmnt -no SOURCE /)
+          echo "vendor=$vendor product=$product cloud=$cloud"
+          echo "root: $(findmnt -no SOURCE,FSTYPE,OPTIONS /)"
+          lsblk -o NAME,SIZE,ROTA,DISC-GRAN,DISC-MAX,MODEL
+          nproc; free -g; df -h /
+          jq -cn --arg cloud "$cloud" --arg vendor "$vendor" --arg product "$product" \
+            --arg image "$IMAGE" --arg image_version "${ImageVersion:-}" --arg root "$root_dev" \
+            --arg opts "$(findmnt -no OPTIONS /)" --arg cpus "$(nproc)" --arg kernel "$(uname -r)" \
+            '{kind:"machine",$cloud,$vendor,$product,$image,$image_version,$root,default_options:$opts,cpus:($cpus|tonumber),$kernel}' \
+            | sed 's/^/RESULT /'
+
+      - name: Paired synthetic deletes
+        shell: python3 {0}
+        run: |
+          import json, os, shutil, subprocess, time
+          root = os.path.expanduser("~/trimtest")
+          rep = int(os.environ["REPLICATE"])
+          # Alternate which mode goes first so order effects cancel out.
+          modes = ["discard", "nodiscard"] * 3
+          if rep % 2 == 0:
+              modes = modes[::-1]
+
+          def sh(*cmd):
+              subprocess.run(cmd, check=True)
+
+          def make_tree():
+              # About 40,000 small files (4-64 KiB) and 100 large ones (16 MiB):
+              # roughly the shape and size of a Cargo target directory.
+              os.makedirs(root)
+              for d in range(400):
+                  sub = os.path.join(root, f"d{d}")
+                  os.mkdir(sub)
+                  for f in range(100):
+                      size = 4096 * (1 + (d * 100 + f) % 16)
+                      with open(os.path.join(sub, f"f{f}"), "wb") as fh:
+                          fh.write(b"\1" * size)
+              big = b"\2" * (16 << 20)
+              for f in range(100):
+                  with open(os.path.join(root, f"big{f}"), "wb") as fh:
+                      fh.write(big)
+              sh("sync")
+              sh("sudo", "sh", "-c", "echo 3 > /proc/sys/vm/drop_caches")
+
+          for i, mode in enumerate(modes):
+              make_tree()
+              sh("sudo", "mount", "-o", f"remount,{mode}", "/")
+              t0 = time.monotonic()
+              shutil.rmtree(root)
+              t1 = time.monotonic()
+              sh("sync")
+              t2 = time.monotonic()
+              print("RESULT " + json.dumps({
+                  "kind": "synthetic", "round": i, "mode": mode,
+                  "rm_s": round(t1 - t0, 3), "sync_s": round(t2 - t1, 3),
+                  "total_s": round(t2 - t0, 3),
+              }), flush=True)
+
+      - name: Delete preinstalled SDKs
+        run: |
+          set -euo pipefail
+          dirs=()
+          for d in /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache/CodeQL; do
+            [ -d "$d" ] && dirs+=("$d")
+          done
+          files=$(sudo find "${dirs[@]}" -xdev 2>/dev/null | wc -l)
+          bytes=$(sudo du -sbc "${dirs[@]}" | tail -1 | cut -f1)
+          sync
+          sudo sh -c 'echo 3 > /proc/sys/vm/drop_caches'
+          sudo mount -o "remount,$SDK_MODE" /
+          t0=$(date +%s.%N)
+          sudo rm -rf "${dirs[@]}"
+          t1=$(date +%s.%N)
+          sync
+          t2=$(date +%s.%N)
+          jq -cn --arg mode "$SDK_MODE" --arg dirs "${dirs[*]}" --argjson files "$files" --argjson bytes "$bytes" \
+            --argjson rm "$(awk "BEGIN{printf \"%.3f\", $t1 - $t0}")" --argjson sync "$(awk "BEGIN{printf \"%.3f\", $t2 - $t1}")" \
+            '{kind:"sdk",$mode,$dirs,$files,$bytes,rm_s:$rm,sync_s:$sync,total_s:($rm+$sync)}' \
+            | sed 's/^/RESULT /'
+
+      - name: Deferred TRIM cost
+        run: |
+          set -euo pipefail
+          t0=$(date +%s.%N)
+          sudo fstrim -v /
+          t1=$(date +%s.%N)
+          jq -cn --argjson s "$(awk "BEGIN{printf \"%.3f\", $t1 - $t0}")" '{kind:"fstrim",fstrim_s:$s}' | sed 's/^/RESULT /'

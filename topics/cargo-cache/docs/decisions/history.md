@@ -14,6 +14,13 @@ When a decision in [`docs/decisions/README.md`](README.md) changes, append an en
 
 ## Entries
 
+### D4, D7 and D9 — RunsOn v3.8.0 measurements
+
+- Changed: 2026-12-12
+- Prior conclusions: D9 kept `remote_cache: mbx` as the leading RunsOn candidate pending qualification on the target runner and with concurrent publishers, from measurements on v3.6.0-rc.2. D7 recorded `remote_cache: sccache` as 2.8× faster than no cache warm but slower cold and on central-crate pull requests. D4 inferred from the v3.7.0 release notes that the custom snapshot action works only with sticky-disk isolation off.
+- New conclusions: D9 qualifies `remote_cache: mbx` on released v3.8.0 at 32 vCPU for one publisher per manifest; concurrent publishers stay the open condition because the agent still ignores conditional writes. D7 adds that on v3.8.0 sccache 0.21.0 is close to no cache cold but no faster warm, because a proc-macro library differed between runners and changed 30 keys; it asks for a two-runner warm check before adoption. D4 is confirmed by a run in both settings.
+- Reason: The test stack was upgraded to v3.8.0 and the agent benchmark repeated ([v3.8.0 benchmark](../evidence/runs-on-agent-remote-cache-v3-8.md)), with a sccache 0.18.0 control that isolated the regression to the stack or image, plus behavior checks ([v3.8.0 checks](../evidence/runs-on-v3-8-checks.md)).
+
 ### D4, D9 and D12 — RunsOn v3.6.0 to v3.8.0 releases
 
 - Changed: 2026-12-12

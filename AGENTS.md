@@ -5,7 +5,7 @@ This repository collects CI/CD knowledge as independent topics under `topics/<to
 ## Route by task
 
 - Rust/Cargo CI caching, compiler caches, runner-provider cache features: [`topics/cargo-cache/`](topics/cargo-cache/AGENTS.md).
-- GitHub Actions workflow examples and general runner behavior: [`topics/github-actions/`](topics/github-actions/AGENTS.md).
+- GitHub Actions workflow examples, general runner behavior, and RunsOn as a runner (upgrades, labels, isolation): [`topics/github-actions/`](topics/github-actions/AGENTS.md).
 
 Read the topic's `AGENTS.md` before editing it; its rules and validation commands apply only inside that topic.
 

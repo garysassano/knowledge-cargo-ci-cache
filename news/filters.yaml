@@ -1,7 +1,7 @@
 # Declarative announcement filters, one entry per news/<inbox>.md.
 #
-# archive names the raw archive repository (toolchain-news or provider-news),
-# sources its data/ directories, and docs_dir the topic docs whose cited URLs
+# archive names the raw archive repository (garysassano/news-archive), sources
+# its data/ directories, and docs_dir the topic docs whose cited URLs
 # mark a post as documented. A post matches an inbox when:
 #   date >= min_date (if set)
 #   AND (any tag in tags OR title matches topic_title OR text matches topic_body)
@@ -10,7 +10,7 @@
 # Patterns are case-insensitive Oniguruma regexes (compiled by jq).
 
 cargo-caching:
-  archive: toolchain-news
+  archive: news-archive
   sources:
     - cargo-changelog
     - rust-releases
@@ -39,7 +39,7 @@ cargo-caching:
   title_exclude: []
 
 rust-blog:
-  archive: toolchain-news
+  archive: news-archive
   sources:
     - rust-blog
   min_date: "2025-01-01"
@@ -69,7 +69,7 @@ rust-blog:
     - "sponsor"
 
 github-actions:
-  archive: provider-news
+  archive: news-archive
   sources:
     - github-changelog
   min_date: "2025-01-01"
@@ -84,3 +84,17 @@ github-actions:
   title_exclude:
     - "Copilot"
     - "CodeQL \\d"
+
+runs-on:
+  archive: news-archive
+  sources:
+    - runs-on-releases
+    - runs-on-action-releases
+  min_date: "2025-01-01"
+  docs_dir: topics/cargo-cache/docs
+  tags:
+    - runs-on
+    - runs-on-action
+  topic_title: []
+  topic_body: []
+  title_exclude: []

@@ -1,6 +1,6 @@
 # Rust Blog Inbox
 
-Filtered from `garysassano/toolchain-news` (`rust-blog`).
+Filtered from `garysassano/news-archive` (`rust-blog`).
 
 | Date | Source | Title | Status | Link | Notes |
 | --- | --- | --- | --- | --- | --- |

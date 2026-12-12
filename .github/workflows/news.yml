@@ -1,7 +1,6 @@
 name: News
 
-# Filters the raw toolchain-news and provider-news archives through
-# news/filters.yaml and adds newly matched announcements to news/<inbox>.md.
+# Filters the raw news-archive repository through news/filters.yaml and adds newly matched announcements to news/<inbox>.md.
 on:
   schedule:
     - cron: "47 5 * * *"
@@ -26,15 +25,8 @@ jobs:
 
       - uses: actions/checkout@v7
         with:
-          repository: garysassano/toolchain-news
-          path: .archives/toolchain-news
-          fetch-depth: 1
-          persist-credentials: false
-
-      - uses: actions/checkout@v7
-        with:
-          repository: garysassano/provider-news
-          path: .archives/provider-news
+          repository: garysassano/news-archive
+          path: .archives/news-archive
           fetch-depth: 1
           persist-credentials: false
 

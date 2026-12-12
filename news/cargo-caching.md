@@ -1,6 +1,6 @@
 # Cargo & Rust Releases Inbox
 
-Filtered from `garysassano/toolchain-news` (`cargo-changelog`, `rust-releases`).
+Filtered from `garysassano/news-archive` (`cargo-changelog`, `rust-releases`).
 
 | Date | Source | Title | Status | Link | Notes |
 | --- | --- | --- | --- | --- | --- |

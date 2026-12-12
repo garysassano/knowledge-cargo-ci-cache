@@ -1,13 +1,16 @@
-# Declarative toolchain-news filters for the cargo-cache topic of knowledge-cicd.
+# Declarative announcement filters, one entry per news/<inbox>.md.
 #
-# A post from garysassano/toolchain-news matches a topic when:
+# archive names the raw archive repository (toolchain-news or provider-news),
+# sources its data/ directories, and docs_dir the topic docs whose cited URLs
+# mark a post as documented. A post matches an inbox when:
 #   date >= min_date (if set)
-#   AND (title matches topic_title OR text matches topic_body)
+#   AND (any tag in tags OR title matches topic_title OR text matches topic_body)
 #   AND NOT (title matches title_exclude)
 #
 # Patterns are case-insensitive Oniguruma regexes (compiled by jq).
 
 cargo-caching:
+  archive: toolchain-news
   sources:
     - cargo-changelog
     - rust-releases
@@ -36,6 +39,7 @@ cargo-caching:
   title_exclude: []
 
 rust-blog:
+  archive: toolchain-news
   sources:
     - rust-blog
   min_date: "2025-01-01"
@@ -63,3 +67,20 @@ rust-blog:
     - "Maintainer"
     - "fund"
     - "sponsor"
+
+github-actions:
+  archive: provider-news
+  sources:
+    - github-changelog
+  min_date: "2025-01-01"
+  docs_dir: topics/github-actions
+  tags:
+    - actions
+  topic_title:
+    - "GitHub Actions"
+    - "Actions (runner|workflow|job|check|cache|artifact)"
+    - "(hosted|self-hosted|larger|arm64|GPU) runners?"
+  topic_body: []
+  title_exclude:
+    - "Copilot"
+    - "CodeQL \\d"

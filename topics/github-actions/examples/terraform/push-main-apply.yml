@@ -1,0 +1,95 @@
+name: Terraform (push main + manual)
+
+run-name: >-
+  ${{
+    (github.event_name == 'workflow_dispatch' && format('Terraform {0} (manual)', inputs.tf_action)) ||
+    (github.event_name == 'push' && format('Terraform apply: {0}', github.event.head_commit.message)) ||
+    (github.event_name == 'schedule' && 'Terraform plan (scheduled drift check)') ||
+    format('Terraform plan: {0}', github.event.pull_request.title)
+  }}
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize]
+    paths:
+      - "terraform/**"
+  push:
+    branches: [main]
+    paths:
+      - "terraform/**"
+  # Uncomment for scheduled drift detection (plans by default; change TF_ACTION below to auto-apply).
+  # schedule:
+  #   - cron: "0 6 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      tf_action:
+        description: Terraform action
+        required: true
+        type: choice
+        options:
+          - plan
+          - apply
+        default: plan
+      tf_log:
+        description: Terraform log level
+        required: false
+        type: choice
+        options:
+          - TRACE
+          - DEBUG
+          - INFO
+          - WARN
+          - ERROR
+        default: ERROR
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terraform-main
+  cancel-in-progress: false
+
+env:
+  TF_ACTION: ${{ inputs.tf_action || (github.event_name == 'push' && 'apply') || 'plan' }}
+  TF_LOG: ${{ inputs.tf_log || 'ERROR' }}
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      checks: write
+      contents: read
+      id-token: write
+      pull-requests: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Optional: uncomment when pulling Terraform modules from private Git repositories over SSH.
+      # - name: Configure SSH agent
+      #   uses: webfactory/ssh-agent@v0.10.0
+      #   with:
+      #     ssh-private-key: ${{ secrets.PRIVATE_REPO_SSH_KEY }}
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.17.2"
+
+      - name: Provision Terraform
+        uses: devsectop/tf-via-pr@v13
+        with:
+          working-directory: terraform
+          command: ${{ env.TF_ACTION }}
+          arg-lock: ${{ env.TF_ACTION == 'apply' }}

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Filters raw toolchain releases and announcements from garysassano/toolchain-news
 # using news/filters.yaml and merges matching rows into news/<topic>.md.
-# Posts whose URL is already cited under docs/ are inserted as ✅ with a note
+# Posts whose URL is already cited under the topic docs_dir are inserted as ✅ with a note
 # naming the file that documents them; unseen posts are inserted as 🆕.
 #
 #   news/update.sh <all|topic> [--archive <dir>] [--explain]
@@ -105,7 +105,7 @@ update_topic() {
     exit 1
   fi
 
-  # Collect URLs already documented in docs/ so they auto-mark as ✅.
+  # Collect URLs already documented in docs_dir so they auto-mark as ✅.
   : >"$tmp/doc-urls-$topic.tsv"
   if [[ -n "$docs_dir" && -d "$root/$docs_dir" ]]; then
     while IFS= read -r md; do

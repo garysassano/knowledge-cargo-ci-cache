@@ -6,11 +6,11 @@ This page owns the **archived custom snapshot implementation and its measured fi
 
 ## Summary
 
-| Field         | Value                                                                                                |
-| ------------- | ---------------------------------------------------------------------------------------------------- |
-| Status        | Custom action archived; managed EBS sticky alternative documented separately                         |
-| Use when      | Maximum local no-op fidelity matters more than infrastructure and lifecycle complexity.              |
-| Main tradeoff | Credential scrubbing, snapshot scope, storage lifecycle, and matrix growth require active ownership. |
+| Field         | Value                                                                                                                                                  |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Status        | Custom action archived; needs RunsOn sticky-disk isolation off, which v3.7.0 turns on by default; managed EBS sticky alternative documented separately |
+| Use when      | Maximum local no-op fidelity matters more than infrastructure and lifecycle complexity.                                                                |
+| Main tradeoff | Credential scrubbing, snapshot scope, storage lifecycle, and matrix growth require active ownership.                                                   |
 
 ## Related Files
 

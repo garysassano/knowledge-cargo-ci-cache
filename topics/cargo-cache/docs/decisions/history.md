@@ -14,6 +14,13 @@ When a decision in [`docs/decisions/README.md`](README.md) changes, append an en
 
 ## Entries
 
+### D4, D9 and D12 — RunsOn v3.6.0 to v3.8.0 releases
+
+- Changed: 2026-12-12
+- Prior conclusions: D9 named `remote_cache: mbx` the leading RunsOn candidate once RunsOn v3.6.0 was released, then a release candidate. D12 said to enable Magic Cache isolation because `EnableCacheIsolation` was off by default. D4 retained the custom EBS snapshot action without a RunsOn version boundary.
+- New conclusions: D9 keeps `remote_cache: mbx` as the leading RunsOn candidate, now released with RunsOn v3.6.0, still pending qualification on the target runner size and with concurrent publishers. D12 says to keep isolation on: it is the default from v3.7.0, but CloudFormation stacks created earlier keep their current value until it is set. D4 adds that the custom action works only on a stack that keeps sticky-disk isolation off, which v3.7.0 turns on by default. D7 notes v3.7.1's sccache read prefetch without changing its conclusion.
+- Reason: Source review only; nothing was re-measured. [RunsOn v3.6.0](https://github.com/runs-on/runs-on/releases/tag/v3.6.0) shipped the agent's `remote_cache` on 2026-11-04. [v3.7.0](https://github.com/runs-on/runs-on/releases/tag/v3.7.0) turned cache and sticky-disk isolation on by default, which stops `runs-on/snapshot@v1` and the archive's derivative. [v3.7.1](https://github.com/runs-on/runs-on/releases/tag/v3.7.1) added agent-side prefetch for `remote_cache: sccache`. No release through [v3.8.0](https://github.com/runs-on/runs-on/releases/tag/v3.8.0) mentions conditional writes, so the v3.6.0-rc.2 manifest-write finding stands until rechecked. See the [implementation reference](../reference/compiler-cache-implementation.md#release-refresh-2026-12-12) and the [deployment map](../deployments/runs-on/README.md#version-boundary).
+
 ### D7, D9 and D12 — RunsOn agent `remote_cache`
 
 - Changed: 2026-11-02

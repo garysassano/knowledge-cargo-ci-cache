@@ -55,6 +55,6 @@ Because a standard Linux job may run on either cloud (see [Hosted runner fleet](
 
 Add it before the first step that deletes many files. Candidates are "free disk space" steps that remove preinstalled SDKs, `cargo clean` or removing `target/`, and cache restores that replace existing trees. Skip it on `ubuntu-slim`, which is a container rather than a VM.
 
-It is safe on ephemeral runners: the VM is discarded after the job, so blocks left untrimmed cost nothing. On a persistent self-hosted runner, run `fstrim` on a schedule instead of leaving the disk untrimmed. It only affects the filesystem it remounts; if the deleted files live on another mount, remount that one. RunsOn runners run on AWS and do not need it.
+It is safe on ephemeral runners: the VM is discarded after the job, so blocks left untrimmed cost nothing. On a persistent self-hosted runner, run `fstrim` on a schedule instead of leaving the disk untrimmed. It only affects the filesystem it remounts; if the deleted files live on another mount, remount that one. [RunsOn](runs-on.md) runners run on AWS and do not need it.
 
 To repeat the measurement, run the TRIM benchmark workflow with `gh workflow run trim-benchmark.yml` and compare its `RESULT` lines with the raw results above.

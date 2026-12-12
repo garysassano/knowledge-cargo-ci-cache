@@ -6,7 +6,7 @@ Daily filtered inboxes of announcements relevant to each topic, synced from `gar
 | ----------------------------------------- | ------------------------------------------------------ | -------------- |
 | [Cargo & Rust releases](cargo-caching.md) | `cargo-changelog`, `rust-releases`                     | cargo-cache    |
 | [Rust Blog](rust-blog.md)                 | `rust-blog`                                            | cargo-cache    |
-| [RunsOn releases](runs-on.md)             | `runs-on-releases`, `runs-on-action-releases` (2025+) | cargo-cache    |
+| [RunsOn releases](runs-on.md)             | `runs-on-releases`, `runs-on-action-releases` (2025+) | github-actions, cargo-cache |
 | [GitHub Actions](github-actions.md)       | `github-changelog` (2025+)                             | github-actions |
 
 Status markers: `🆕` untriaged, `👀` watching or preview, `✅` documented in the topic, `⏭️` not applicable or superseded by a later entry.

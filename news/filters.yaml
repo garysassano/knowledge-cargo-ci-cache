@@ -91,7 +91,7 @@ runs-on:
     - runs-on-releases
     - runs-on-action-releases
   min_date: "2025-01-01"
-  docs_dir: topics/cargo-cache/docs
+  docs_dir: topics
   tags:
     - runs-on
     - runs-on-action

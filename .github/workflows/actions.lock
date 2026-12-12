@@ -14,6 +14,7 @@ workflows:
         - 'jdx/mise-action@v5'
     '.github/workflows/news.yml':
         - 'actions/checkout@v7'
+    '.github/workflows/trim-benchmark.yml': []
 dependencies:
     'actions/checkout@v7':
         ref: 'v7'

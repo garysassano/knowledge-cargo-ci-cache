@@ -1,7 +1,7 @@
 name: News
 
-# Filters the raw toolchain-news archive through news/filters.yaml and adds
-# newly matched Cargo/Rust announcements to news/<inbox>.md.
+# Filters the raw toolchain-news and provider-news archives through
+# news/filters.yaml and adds newly matched announcements to news/<inbox>.md.
 on:
   schedule:
     - cron: "47 5 * * *"
@@ -27,14 +27,21 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: garysassano/toolchain-news
-          path: .toolchain-news
+          path: .archives/toolchain-news
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: actions/checkout@v7
+        with:
+          repository: garysassano/provider-news
+          path: .archives/provider-news
           fetch-depth: 1
           persist-credentials: false
 
       - name: Update topic inboxes
         shell: bash
         run: |
-          news/update.sh all --archive .toolchain-news | tee "$RUNNER_TEMP/added.tsv"
+          news/update.sh all --archives .archives | tee "$RUNNER_TEMP/added.tsv"
 
       - name: Commit
         shell: bash
@@ -50,12 +57,12 @@ jobs:
           added="$RUNNER_TEMP/added.tsv"
           count=$(wc -l <"$added" | tr -d ' ')
           if [[ "$count" -eq 0 ]]; then
-            headline="docs(news): sync toolchain inbox"
-            printf 'Updated toolchain inbox metadata from toolchain-news.\n' >"$RUNNER_TEMP/body.txt"
+            headline="docs(news): sync announcement inboxes"
+            printf 'Updated inbox metadata from the announcement archives.\n' >"$RUNNER_TEMP/body.txt"
           else
             noun="entries"
             [[ "$count" -eq 1 ]] && noun="entry"
-            headline="docs(news): track $count new toolchain $noun"
+            headline="docs(news): track $count new announcement $noun"
             awk -F'\t' '{printf "%s %s %s\n", $1, $2, $3}' "$added" >"$RUNNER_TEMP/body.txt"
           fi
 

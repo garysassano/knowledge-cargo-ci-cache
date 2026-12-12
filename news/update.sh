@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Filters raw toolchain releases and announcements from garysassano/toolchain-news
-# using news/filters.yaml and merges matching rows into news/<topic>.md.
-# Posts whose URL is already cited under the topic docs_dir are inserted as ✅ with a note
-# naming the file that documents them; unseen posts are inserted as 🆕.
+# Filters raw announcements from the archive repositories named in
+# news/filters.yaml (garysassano/toolchain-news, garysassano/provider-news) and
+# merges matching rows into news/<inbox>.md. Each archive is read from
+# <archives>/<archive name>; <archives> defaults to the parent of this repository.
+# Posts whose URL is already cited under the inbox's docs_dir are inserted as ✅
+# with a note naming the file that documents them; unseen posts are inserted as 🆕.
 #
-#   news/update.sh <all|topic> [--archive <dir>] [--explain]
+#   news/update.sh <all|inbox> [--archives <dir>] [--explain]
 #
 # Prints one tab-separated line per newly added 🆕 row:
 #   <topic>\t<date>\t<title>\t<url>
@@ -14,15 +16,15 @@ dir="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$dir/.." && pwd)"
 filters_yaml="$dir/filters.yaml"
 
-target="${1:?usage: update.sh <all|topic> [--archive <dir>] [--explain]}"
+target="${1:?usage: update.sh <all|inbox> [--archives <dir>] [--explain]}"
 shift
 
-archive="${TOOLCHAIN_NEWS_ARCHIVE:-$root/../toolchain-news}"
+archives="${NEWS_ARCHIVES:-$root/..}"
 explain=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
-  --archive)
-    archive="${2:?--archive requires a directory path}"
+  --archives)
+    archives="${2:?--archives requires a directory path}"
     shift 2
     ;;
   --explain)
@@ -35,11 +37,6 @@ while [[ $# -gt 0 ]]; do
     ;;
   esac
 done
-
-if [[ ! -d "$archive/data" ]]; then
-  echo "raw archive not found at $archive/data (pass --archive <dir> or set TOOLCHAIN_NEWS_ARCHIVE)" >&2
-  exit 1
-fi
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -56,6 +53,13 @@ update_topic() {
   if [[ "${#sources[@]}" -eq 0 ]]; then
     echo "unknown topic or missing sources in filters.yaml: $topic" >&2
     exit 2
+  fi
+
+  local archive
+  archive="$archives/$(jq -r --arg t "$topic" '.[$t].archive // "toolchain-news"' "$tmp/filters.json")"
+  if [[ ! -d "$archive/data" ]]; then
+    echo "raw archive not found at $archive/data (pass --archives <dir> or set NEWS_ARCHIVES)" >&2
+    exit 1
   fi
 
   local files=() src
@@ -77,11 +81,13 @@ update_topic() {
     | (if ($c.topic_title | length) > 0 then "(" + ($c.topic_title | join("|")) + ")" else null end) as $tt
     | (if ($c.topic_body | length) > 0 then "(" + ($c.topic_body | join("|")) + ")" else null end) as $tb
     | (if ($c.title_exclude | length) > 0 then "(" + ($c.title_exclude | join("|")) + ")" else null end) as $te
+    | ($c.tags // []) as $tags
     | ($min_date == "" or .date >= $min_date) as $in_range
+    | ([.tags[]? | select(IN($tags[]))] | length > 0) as $m_tag
     | ($tt != null and (.title | test($tt; "i"))) as $m_tt
     | ($tb != null and ((.text // "") | test($tb; "i"))) as $m_tb
     | ($te != null and (.title | test($te; "i"))) as $excluded
-    | select($in_range and ($m_tt or $m_tb) and ($excluded | not))
+    | select($in_range and ($m_tag or $m_tt or $m_tb) and ($excluded | not))
     | {
         date,
         source,
@@ -89,7 +95,8 @@ update_topic() {
         url: (.url | gsub(" "; "%20")),
         norm_url: (.url | norm_url),
         reasons: (
-          (if $m_tt then ["title"] else [] end)
+          (if $m_tag then ["tag"] else [] end)
+          + (if $m_tt then ["title"] else [] end)
           + (if $m_tb then ["body"] else [] end)
         )
       }

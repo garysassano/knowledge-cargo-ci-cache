@@ -17,9 +17,12 @@ Maintenance rules for agents are in [AGENTS.md](AGENTS.md).
 
 ## Notes
 
-| Topic                                                                         | Page                     |
-| ----------------------------------------------------------------------------- | ------------------------ |
-| Runner disks, mounts, cleanup, and slow file deletion on Azure-backed runners | [runners.md](runners.md) |
+| Topic                                                                                                   | Page                                                   |
+| ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Hosted runner fleet and images, self-hosted runner versions, slow file deletion on Azure-backed runners | [runners.md](runners.md)                               |
+| Trigger, cache, pinning, OIDC, and token security changes                                               | [security.md](security.md)                             |
+| Workflow syntax, artifacts, cache limits, and quotas                                                    | [workflow-features.md](workflow-features.md)           |
+| Announcement inbox from the GitHub Changelog                                                            | [news/github-actions.md](../../news/github-actions.md) |
 
 ## Copy Checklist
 

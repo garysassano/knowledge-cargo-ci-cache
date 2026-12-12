@@ -3,11 +3,10 @@ name: TRIM benchmark
 # Measures how long deleting many files takes on GitHub-hosted Linux runners
 # with the root filesystem mounted with and without `discard`, and records
 # which cloud each job landed on. Results are printed as `RESULT {json}` lines
-# and summarized in topics/github-actions/runners.md.
+# and summarized in topics/github-actions/runners.md, with the raw results
+# in topics/github-actions/data/.
 on:
   workflow_dispatch:
-  push:
-    branches: [bench/trim-nodiscard]
 
 permissions:
   contents: read
@@ -126,7 +125,10 @@ jobs:
       - name: Deferred TRIM cost
         run: |
           set -euo pipefail
+          # AWS-backed runners' disks do not support discard, so fstrim fails there.
           t0=$(date +%s.%N)
-          sudo fstrim -v /
+          supported=true
+          sudo fstrim -v / || supported=false
           t1=$(date +%s.%N)
-          jq -cn --argjson s "$(awk "BEGIN{printf \"%.3f\", $t1 - $t0}")" '{kind:"fstrim",fstrim_s:$s}' | sed 's/^/RESULT /'
+          jq -cn --argjson s "$(awk "BEGIN{printf \"%.3f\", $t1 - $t0}")" --argjson supported "$supported" \
+            '{kind:"fstrim",fstrim_s:$s,$supported}' | sed 's/^/RESULT /'

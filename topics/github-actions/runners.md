@@ -22,19 +22,30 @@ Registering a runner requires v2.329.0 or later, and a runner more than 30 days 
 
 ## Slow file deletion on Azure-backed runners
 
-Status: reported externally, not yet measured here. Source: Daniel Lockyer on X, 2026-12-11.
+Status: measured here on 2026-12-12 ([TRIM benchmark](../../.github/workflows/trim-benchmark.yml), [run 48956124487](https://github.com/garysassano/knowledge-cicd/actions/runs/48956124487), [raw results](data/trim-benchmark-2026-12-12.jsonl)), after a report by Daniel Lockyer on X on 2026-12-11.
 
-Deleting many files is reported to be about ten times slower on Azure-hosted runners than on AWS-hosted ones, and remounting the root filesystem with `nodiscard` removes the difference:
+Hosted Linux images mount `/` as ext4 with `discard`, so every file delete sends a TRIM for the freed blocks before `rm` returns. On Azure-backed runners that makes deleting many files several times slower; remounting with `nodiscard` removes the cost. On AWS-backed runners the root disk (EBS) advertises no discard support, so the option does nothing and the remount neither helps nor hurts.
 
-| Machine     | With discard | Without discard | Speedup |
-| ----------- | ------------ | --------------- | ------- |
-| AWS x64     | 0.9 s        | 0.9 s           | 1.0×    |
-| Azure x64   | 13.2 s       | 1.3 s           | 10.4×   |
-| Azure arm64 | 9.5 s        | 1.1 s           | 9.1×    |
+The benchmark ran 24 jobs in a public repository: 12 on `ubuntu-latest` (x64, 4 vCPUs; 8 landed on Azure, 4 on AWS as `m8id.xlarge`) and 12 on `ubuntu-26.04-arm` (arm64, 4 vCPUs; all on Azure). Each job deleted a synthetic tree three times in each mode, alternating the order, and then deleted the preinstalled SDKs once in one mode. Times are `rm` plus `sync`, medians over the runs:
 
-The `discard` mount option sends a TRIM to the disk for every freed block as files are deleted; `nodiscard` skips it. That the hosted image mounts `/` with `discard` is an inference from the speedup; check it with `findmnt -no OPTIONS /` on a runner.
+| Workload                                   | Machine (root disk)        | Runs   | `discard` | `nodiscard` | Speedup |
+| ------------------------------------------ | -------------------------- | ------ | --------- | ----------- | ------- |
+| Synthetic tree, 40,100 files, 2.9 GiB      | AWS x64 (EBS)              | 12, 12 | 0.34 s    | 0.33 s      | 1.0×    |
+| Synthetic tree                             | Azure x64 (Virtual Disk)   | 18, 18 | 3.35 s    | 0.95 s      | 3.5×    |
+| Synthetic tree                             | Azure x64 (NVMe)           | 6, 6   | 8.44 s    | 0.63 s      | 13×     |
+| Synthetic tree                             | Azure arm64 (Virtual Disk) | 33, 33 | 8.42 s    | 0.51 s      | 17×     |
+| Synthetic tree                             | Azure arm64 (NVMe)         | 3, 3   | 3.65 s    | 0.37 s      | 9.9×    |
+| Preinstalled SDKs, 436,000 files, 24.6 GiB | AWS x64 (EBS)              | 2, 2   | 46.0 s    | 45.6 s      | 1.0×    |
+| Preinstalled SDKs                          | Azure x64 (Virtual Disk)   | 3, 3   | 57.7 s    | 32.7 s      | 1.8×    |
+| Preinstalled SDKs                          | Azure x64 (NVMe)           | 1, 1   | 123.1 s   | 22.5 s      | 5.5×    |
+| Preinstalled SDKs, 66,800 files, 9.9 GiB   | Azure arm64 (Virtual Disk) | 5, 6   | 14.7 s    | 3.9 s       | 3.8×    |
 
-Because a standard Linux job may now run on either cloud (see [Hosted runner fleet](#hosted-runner-fleet)), the same workflow can see either timing. The step is harmless on AWS, so add it unconditionally on hosted Linux VMs:
+- The cost is in `rm` itself; `sync` afterwards took under 0.3 s in every mode.
+- Azure runners came with two root disks: a "Virtual Disk" (`/dev/sda1`, most jobs) and an "MSFT NVMe Accelerator" (`/dev/nvme0n1p1`). Both pay for `discard`, and the NVMe one had the slowest single delete (123 s for the SDKs).
+- The SDK rows on Azure x64 and AWS have one to three runs per cell, so take them as an order of magnitude. Without `discard`, deleting the x64 SDKs still took 22–46 s, so removing what a job does not need is no substitute for not deleting it.
+- Deferred `fstrim -v /` after the deletes took a median of 0.2 s on Azure x64 and 1.5 s on Azure arm64, and failed with "the discard operation is not supported" on AWS.
+
+Because a standard Linux job may run on either cloud (see [Hosted runner fleet](#hosted-runner-fleet)), the same workflow sees either timing. The step does nothing on AWS, so add it unconditionally on hosted Linux VMs:
 
 ```yaml
 - name: Skip online TRIM for file deletes
@@ -46,4 +57,4 @@ Add it before the first step that deletes many files. Candidates are "free disk 
 
 It is safe on ephemeral runners: the VM is discarded after the job, so blocks left untrimmed cost nothing. On a persistent self-hosted runner, run `fstrim` on a schedule instead of leaving the disk untrimmed. It only affects the filesystem it remounts; if the deleted files live on another mount, remount that one. RunsOn runners run on AWS and do not need it.
 
-Before relying on the numbers, measure one deletion-heavy job on `ubuntu-latest` with and without the step and record the result here, including which cloud the job ran on.
+To repeat the measurement, run the TRIM benchmark workflow with `gh workflow run trim-benchmark.yml` and compare its `RESULT` lines with the raw results above.
